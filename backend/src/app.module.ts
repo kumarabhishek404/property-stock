@@ -23,17 +23,37 @@ import { ListingRequest } from './listing-requests/entities/listing-request.enti
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'mysql',
-        host: config.get<string>('DB_HOST', 'localhost'),
-        port: Number(config.get<string>('DB_PORT', '3306')),
-        username: config.get<string>('DB_USERNAME', 'propertystock'),
-        password: config.get<string>('DB_PASSWORD', 'propertystock'),
-        database: config.get<string>('DB_DATABASE', 'property_stock'),
-        entities: [User, Property, Investment, Payment, ListingRequest],
-        synchronize: true,
-        logging: config.get<string>('NODE_ENV') === 'development',
-      }),
+      useFactory: (config: ConfigService) => {
+        const entities = [User, Property, Investment, Payment, ListingRequest];
+        const isProd = config.get<string>('NODE_ENV') === 'production';
+        const databaseUrl = config.get<string>('DATABASE_URL');
+        const sslEnabled =
+          config.get<string>('DB_SSL', isProd ? 'true' : 'false') === 'true';
+
+        const common = {
+          type: 'postgres' as const,
+          entities,
+          synchronize: true,
+          logging: !isProd,
+          ssl: sslEnabled ? { rejectUnauthorized: false } : false,
+        };
+
+        if (databaseUrl) {
+          return {
+            ...common,
+            url: databaseUrl,
+          };
+        }
+
+        return {
+          ...common,
+          host: config.get<string>('DB_HOST', 'localhost'),
+          port: Number(config.get<string>('DB_PORT', '5432')),
+          username: config.get<string>('DB_USERNAME', 'propertystock'),
+          password: config.get<string>('DB_PASSWORD', 'propertystock'),
+          database: config.get<string>('DB_DATABASE', 'property_stock'),
+        };
+      },
     }),
     AuthModule,
     UsersModule,

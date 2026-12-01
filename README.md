@@ -6,11 +6,11 @@ Fractional real-estate investment platform — list properties, buy/sell ownersh
 
 | App | Tech | Port |
 |---|---|---|
-| API | NestJS + TypeORM + MySQL | `3001` |
+| API | NestJS + TypeORM + PostgreSQL | `3001` |
 | Website | Next.js | `3000` |
 | Admin panel | Next.js | `3002` |
 | Mobile | React Native (Expo) | Expo CLI |
-| Database | MySQL 8 (Docker) | `3307` |
+| Database | PostgreSQL 16 (Docker / Render) | `5432` |
 
 ## Features
 
@@ -30,7 +30,7 @@ Fractional real-estate investment platform — list properties, buy/sell ownersh
 docker compose up -d
 ```
 
-MySQL is exposed on **host port 3307** (container 3306).
+Postgres is exposed on **host port 5432**.
 
 ### 2. API
 
