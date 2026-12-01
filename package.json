@@ -1,0 +1,15 @@
+{
+  "name": "property-stock",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PropertyStock — fractional real-estate investment platform",
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "api": "npm --prefix backend run start:dev",
+    "web": "npm --prefix web run dev",
+    "admin": "npm --prefix admin run dev",
+    "mobile": "npm --prefix mobile start",
+    "install:all": "npm --prefix backend install && npm --prefix web install && npm --prefix admin install && npm --prefix mobile install"
+  }
+}
