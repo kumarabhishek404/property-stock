@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./api-base";
 import type {
   AuthResponse,
   CreatePropertyPayload,
@@ -6,10 +7,6 @@ import type {
   UpdatePropertyPayload,
   User,
 } from "./types";
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "http://localhost:3001/api";
 
 export class ApiError extends Error {
   status: number;
@@ -38,7 +35,7 @@ export async function api<T>(
   options: RequestInit & { token?: string | null } = {},
 ): Promise<T> {
   const { token, headers, ...rest } = options;
-  const res = await fetch(`${API_URL}${path.startsWith("/") ? path : `/${path}`}`, {
+  const res = await fetch(`${getApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`, {
     ...rest,
     headers: {
       "Content-Type": "application/json",
@@ -143,7 +140,7 @@ export async function uploadPropertyImages(
   const form = new FormData();
   Array.from(files).forEach((file) => form.append("files", file));
 
-  const res = await fetch(`${API_URL}/properties/upload-images`, {
+  const res = await fetch(`${getApiBaseUrl()}/properties/upload-images`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,

@@ -7,7 +7,6 @@ import {
   Investment,
   InvestmentSchema,
 } from '../investments/entities/investment.entity';
-import { Payment, PaymentSchema } from '../payments/entities/payment.entity';
 import {
   ListingRequest,
   ListingRequestSchema,
@@ -19,7 +18,6 @@ import {
     MongooseModule.forFeature([
       { name: Property.name, schema: PropertySchema },
       { name: Investment.name, schema: InvestmentSchema },
-      { name: Payment.name, schema: PaymentSchema },
       { name: ListingRequest.name, schema: ListingRequestSchema },
     ]),
   ],

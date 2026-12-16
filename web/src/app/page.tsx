@@ -6,10 +6,12 @@ import { useEffect, useState } from "react";
 import PropertyCard from "@/components/PropertyCard";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/Motion";
 import { api } from "@/lib/api";
-import type { Property } from "@/lib/types";
+import type { MediaAsset, Property } from "@/lib/types";
 
-const HERO =
-  "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2400&q=80";
+const HERO_FALLBACK = {
+  url: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2400&q=80",
+  alt: "Open green land and plots under wide sky",
+};
 
 const STEPS = [
   {
@@ -31,19 +33,29 @@ const STEPS = [
 
 export default function HomePage() {
   const [featured, setFeatured] = useState<Property[]>([]);
+  const [hero, setHero] = useState(HERO_FALLBACK);
 
   useEffect(() => {
     api<Property[]>("/properties", { auth: false })
       .then((data) => setFeatured(data.slice(0, 3)))
       .catch(() => setFeatured([]));
+
+    api<MediaAsset>("/media-assets/hero", { auth: false })
+      .then((asset) =>
+        setHero({
+          url: asset.url || HERO_FALLBACK.url,
+          alt: asset.alt || HERO_FALLBACK.alt,
+        }),
+      )
+      .catch(() => setHero(HERO_FALLBACK));
   }, []);
 
   return (
     <>
       <section className="relative min-h-[calc(100vh-4.25rem)] overflow-hidden">
         <Image
-          src={HERO}
-          alt="Open green land and plots under wide sky"
+          src={hero.url}
+          alt={hero.alt}
           fill
           priority
           className="object-cover scale-105 animate-[soft-pulse_18s_ease-in-out_infinite]"

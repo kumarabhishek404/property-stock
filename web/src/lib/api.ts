@@ -1,5 +1,4 @@
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+import { getApiBaseUrl } from "./api-base";
 
 const TOKEN_KEY = "ps_access_token";
 
@@ -37,9 +36,10 @@ function buildUrl(
   path: string,
   query?: RequestOptions["query"],
 ): string {
+  const apiUrl = getApiBaseUrl();
   const base = path.startsWith("http")
     ? path
-    : `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
+    : `${apiUrl}${path.startsWith("/") ? path : `/${path}`}`;
 
   if (!query) return base;
 

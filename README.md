@@ -20,7 +20,7 @@ Fractional real-estate investment platform — list properties, buy/sell ownersh
 4. **Buy & sell** — invest in a property or sell part/all of a holding  
 5. **Fractional ownership** — invest ₹1L in a ₹50L property → ~2% ownership and proportional profit share  
 6. **Modern UI** — PropertyStock brand system across web, admin, and mobile  
-7. **Cashfree payments** — order creation + verification (sandbox mock mode when keys are placeholders)
+7. **Payments** — Cashfree hooks exist in the API; checkout is disabled until real gateway keys are configured
 
 ## Quick start
 
@@ -49,7 +49,7 @@ Health: [http://localhost:3001/api/health](http://localhost:3001/api/health)
 | Role | Email | Password | What’s included |
 |---|---|---|---|
 | Admin | `admin@propertystock.com` | `Admin@123` | Full admin panel access |
-| Demo user | `user@propertystock.com` | `User@123` | Profile (Aarav Mehta), active investments, pending listing request (`Lakeview Apartments, Powai`), payment history |
+| Demo user | `user@propertystock.com` | `User@123` | Profile (Aarav Mehta), active investments, pending listing request (`Survey Plot, Karjat Hills`) |
 
 **Listing policy:** users cannot publish properties. They submit a **listing request**; only admins approve/reject and create the live listing.
 
@@ -97,10 +97,12 @@ Use iOS Simulator, Android emulator, or Expo Go. API host is selected in `mobile
 Formula: `ownershipPercent = (investedAmount / totalValue) * 100`  
 Profit share: `(ownershipPercent / 100) * propertyProfit`
 
-## Cashfree setup
+## Payments (later)
 
-1. Create a sandbox account at [Cashfree Merchant Dashboard](https://merchant.cashfree.com/merchants/login)  
-2. Set in `backend/.env`:
+Checkout is currently disabled in the website/mobile apps. When you are ready:
+
+1. Create a Cashfree account at [Cashfree Merchant Dashboard](https://merchant.cashfree.com/merchants/login)
+2. Set real keys in `backend/.env` (not `TEST_` placeholders):
 
 ```env
 CASHFREE_APP_ID=your_app_id
@@ -108,7 +110,7 @@ CASHFREE_SECRET_KEY=your_secret_key
 CASHFREE_ENV=sandbox
 ```
 
-While `CASHFREE_APP_ID` / `CASHFREE_SECRET_KEY` start with `TEST_`, the API runs in **mock mode**: create order → call `/api/payments/mock-complete` to activate the investment.
+3. Re-enable the invest checkout UI and use `POST /api/payments/buy` + `POST /api/payments/verify`.
 
 ## Main API routes
 
@@ -121,7 +123,7 @@ While `CASHFREE_APP_ID` / `CASHFREE_SECRET_KEY` start with `TEST_`, the API runs
 | POST | `/api/properties` | Create listing |
 | GET | `/api/investments/portfolio` | User holdings |
 | POST | `/api/investments/:id/sell` | Sell amount |
-| POST | `/api/payments/buy` | Start Cashfree order |
+| POST | `/api/payments/buy` | Start order (requires real Cashfree keys) |
 | POST | `/api/payments/verify` | Confirm payment |
 
 ## Project layout

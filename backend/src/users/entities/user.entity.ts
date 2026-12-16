@@ -36,4 +36,5 @@ export class User {
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
-applyDocumentId(UserSchema, ['password']);
+// Do not hide password here — callers control that via UsersService.toUser()
+applyDocumentId(UserSchema);

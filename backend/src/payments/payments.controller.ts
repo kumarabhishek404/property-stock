@@ -20,11 +20,6 @@ export class PaymentsController {
     return this.paymentsService.verifyOrder(dto.orderId, user.id);
   }
 
-  @Post('mock-complete')
-  mockComplete(@Body() dto: VerifyPaymentDto, @CurrentUser() user: User) {
-    return this.paymentsService.mockComplete(dto.orderId, user.id);
-  }
-
   @Get('mine')
   mine(@CurrentUser() user: User) {
     return this.paymentsService.findMine(user.id);

@@ -116,11 +116,6 @@ export const paymentsApi = {
       .post<PaymentVerifyResponse>('/payments/verify', { orderId })
       .then((r) => r.data),
 
-  mockComplete: (orderId: string) =>
-    api
-      .post<PaymentVerifyResponse>('/payments/mock-complete', { orderId })
-      .then((r) => r.data),
-
   mine: () =>
     api.get<PaymentHistoryItem[]>('/payments/mine').then((r) => r.data),
 };

@@ -7,11 +7,8 @@ import {
 } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import * as WebBrowser from 'expo-web-browser';
-import * as Linking from 'expo-linking';
 import {
   getErrorMessage,
-  paymentsApi,
   propertiesApi,
 } from '../api/client';
 import { Button } from '../components/Button';
@@ -19,7 +16,6 @@ import { FadeIn } from '../components/motion';
 import { ImageSlider } from '../components/ImageSlider';
 import { Input } from '../components/Input';
 import { Screen } from '../components/Screen';
-import { PAYMENT_RETURN_URL } from '../config';
 import type { AppStackParamList } from '../navigation/types';
 import type { Property } from '../types';
 import { colors, radii, spacing, typography } from '../theme';
@@ -36,15 +32,12 @@ import {
 type Route = RouteProp<AppStackParamList, 'PropertyDetail'>;
 type Nav = NativeStackNavigationProp<AppStackParamList, 'PropertyDetail'>;
 
-WebBrowser.maybeCompleteAuthSession();
-
 export function PropertyDetailScreen() {
   const { params } = useRoute<Route>();
   const navigation = useNavigation<Nav>();
   const [property, setProperty] = useState<Property | null>(null);
   const [amount, setAmount] = useState('');
   const [loading, setLoading] = useState(true);
-  const [paying, setPaying] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -79,11 +72,7 @@ export function PropertyDetailScreen() {
     };
   }, [amountNum, totalValue, expectedRate]);
 
-  const goToResult = (payload: AppStackParamList['PaymentResult']) => {
-    navigation.replace('PaymentResult', payload);
-  };
-
-  const onInvest = async () => {
+  const onInvest = () => {
     if (!property) return;
     const min = Number(property.minInvestment);
     const available = Number(property.availableValue);
@@ -97,65 +86,10 @@ export function PropertyDetailScreen() {
       return;
     }
 
-    setPaying(true);
-    try {
-      const order = await paymentsApi.buy({
-        propertyId: property.id,
-        amount: amountNum,
-        platform: 'mobile',
-      });
-
-      if (order.mockMode) {
-        const result = await paymentsApi.mockComplete(order.orderId);
-        goToResult({
-          status: result.status === 'success' ? 'success' : 'failed',
-          orderId: order.orderId,
-          amount: amountNum,
-          propertyTitle: property.title,
-          ownershipPercent: order.ownershipPercent,
-          message:
-            result.status === 'success'
-              ? 'Mock payment completed. Your land share is now active.'
-              : 'Payment could not be completed.',
-        });
-        return;
-      }
-
-      const checkoutUrl =
-        order.checkoutUrl ||
-        `https://sandbox.cashfree.com/pg/view/sessions/checkout?session_id=${encodeURIComponent(order.paymentSessionId)}`;
-
-      const browserResult = await WebBrowser.openAuthSessionAsync(
-        checkoutUrl,
-        PAYMENT_RETURN_URL,
-      );
-
-      let returnedOrderId = order.orderId;
-      if (browserResult.type === 'success' && browserResult.url) {
-        const parsed = Linking.parse(browserResult.url);
-        const fromUrl =
-          (parsed.queryParams?.order_id as string | undefined) ||
-          (parsed.queryParams?.orderId as string | undefined);
-        if (fromUrl) returnedOrderId = fromUrl;
-      }
-
-      goToResult({
-        status: 'pending',
-        orderId: returnedOrderId,
-        amount: amountNum,
-        propertyTitle: property.title,
-        ownershipPercent: order.ownershipPercent,
-        autoVerify: true,
-        message:
-          browserResult.type === 'success'
-            ? 'Returned from Cashfree. Verifying payment…'
-            : 'Finish payment if needed, then we will verify your order.',
-      });
-    } catch (err) {
-      Alert.alert('Payment failed', getErrorMessage(err));
-    } finally {
-      setPaying(false);
-    }
+    Alert.alert(
+      'Payments coming soon',
+      'Online checkout is not enabled yet. Payment gateway setup is planned for a later release.',
+    );
   };
 
   if (!property && loading) {
@@ -270,11 +204,14 @@ export function PropertyDetailScreen() {
             </View>
 
             <Button
-              title="Continue to payment"
+              title="Payments coming soon"
               onPress={onInvest}
-              loading={paying}
               disabled={property.status !== 'listed'}
             />
+            <Text style={styles.unavailable}>
+              Online checkout is not enabled yet. You can still preview ownership
+              above.
+            </Text>
             {property.status !== 'listed' ? (
               <Text style={styles.unavailable}>
                 This listing is not open for investment (

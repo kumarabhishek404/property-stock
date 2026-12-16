@@ -13,6 +13,24 @@ export type PropertyStatus =
 
 export type InvestmentStatus = "pending" | "active" | "sold" | "cancelled";
 
+export type MediaAssetCategory =
+  | "hero"
+  | "gallery"
+  | "farmland"
+  | "plot"
+  | "landscape";
+
+export interface MediaAsset {
+  id: string;
+  title: string;
+  url: string;
+  alt: string;
+  category: MediaAssetCategory;
+  tags: string[];
+  sortOrder: number;
+  isActive: boolean;
+}
+
 export type PaymentStatus =
   | "created"
   | "pending"
@@ -76,10 +94,10 @@ export interface BuyPaymentResponse {
   paymentId: string;
   orderId: string;
   paymentSessionId: string;
+  checkoutUrl?: string;
   amount: number;
   currency: string;
   ownershipPercent: number;
-  mockMode: boolean;
   property: {
     id: string;
     title: string;
@@ -95,7 +113,6 @@ export interface PaymentVerifyResponse {
   propertyId: string;
   investmentId?: string;
   paymentSessionId?: string;
-  mockMode: boolean;
 }
 
 export interface AuthResponse {

@@ -12,6 +12,8 @@ import { PropertiesSeed } from './properties/properties.seed';
 import { DemoModule } from './demo/demo.module';
 import { DemoSeed } from './demo/demo.seed';
 import { ListingRequestsModule } from './listing-requests/listing-requests.module';
+import { MediaAssetsModule } from './media-assets/media-assets.module';
+import { MediaAssetsSeed } from './media-assets/media-assets.seed';
 
 @Module({
   imports: [
@@ -36,6 +38,7 @@ import { ListingRequestsModule } from './listing-requests/listing-requests.modul
     InvestmentsModule,
     PaymentsModule,
     ListingRequestsModule,
+    MediaAssetsModule,
     DemoModule,
   ],
   controllers: [AppController],
@@ -45,11 +48,13 @@ export class AppModule implements OnModuleInit {
     private readonly usersService: UsersService,
     private readonly propertiesSeed: PropertiesSeed,
     private readonly demoSeed: DemoSeed,
+    private readonly mediaAssetsSeed: MediaAssetsSeed,
   ) {}
 
   async onModuleInit() {
     await this.usersService.ensureSeedAdmin();
     await this.propertiesSeed.seedIfEmpty();
+    await this.mediaAssetsSeed.seedIfEmpty();
     await this.demoSeed.seedDemoUser();
   }
 }

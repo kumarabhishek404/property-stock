@@ -43,3 +43,12 @@ export enum ListingRequestStatus {
   APPROVED = 'approved',
   REJECTED = 'rejected',
 }
+
+/** Website/media library categories for land & plot imagery */
+export enum MediaAssetCategory {
+  HERO = 'hero',
+  GALLERY = 'gallery',
+  FARMLAND = 'farmland',
+  PLOT = 'plot',
+  LANDSCAPE = 'landscape',
+}

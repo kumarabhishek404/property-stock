@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
@@ -21,7 +22,7 @@ import { getDocId } from '../common/mongoose/document-id';
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
   private readonly cashfree: Cashfree | null;
-  private readonly isMockMode: boolean;
+  private readonly configured: boolean;
 
   constructor(
     @InjectModel(Payment.name)
@@ -29,17 +30,19 @@ export class PaymentsService {
     private readonly investmentsService: InvestmentsService,
     private readonly configService: ConfigService,
   ) {
-    const appId = this.configService.get<string>('CASHFREE_APP_ID', '');
-    const secret = this.configService.get<string>('CASHFREE_SECRET_KEY', '');
+    const appId = this.configService.get<string>('CASHFREE_APP_ID', '').trim();
+    const secret = this.configService
+      .get<string>('CASHFREE_SECRET_KEY', '')
+      .trim();
     const envName = this.configService.get<string>('CASHFREE_ENV', 'sandbox');
 
-    this.isMockMode =
-      !appId ||
-      !secret ||
-      appId.startsWith('TEST_') ||
-      secret.startsWith('TEST_');
+    this.configured =
+      Boolean(appId) &&
+      Boolean(secret) &&
+      !appId.startsWith('TEST_') &&
+      !secret.startsWith('TEST_');
 
-    if (!this.isMockMode) {
+    if (this.configured) {
       this.cashfree = new Cashfree(
         envName === 'production'
           ? CFEnvironment.PRODUCTION
@@ -50,12 +53,22 @@ export class PaymentsService {
     } else {
       this.cashfree = null;
       this.logger.warn(
-        'Cashfree running in MOCK mode. Set real CASHFREE_APP_ID / CASHFREE_SECRET_KEY for live payments.',
+        'Payments are not configured yet. Set real CASHFREE_APP_ID / CASHFREE_SECRET_KEY when ready.',
+      );
+    }
+  }
+
+  private assertPaymentsReady() {
+    if (!this.configured || !this.cashfree) {
+      throw new ServiceUnavailableException(
+        'Online payments are not set up yet. Please check back later.',
       );
     }
   }
 
   async createBuyOrder(user: User, dto: CreateBuyPaymentDto) {
+    this.assertPaymentsReady();
+
     const { property, ownershipPercent } =
       await this.investmentsService.validateBuyIntent(
         dto.propertyId,
@@ -76,38 +89,40 @@ export class PaymentsService {
         ? `${mobileReturn}?order_id={order_id}`
         : `${frontendUrl}/payments/return?order_id={order_id}`;
 
-    let paymentSessionId = `mock_session_${orderId}`;
+    let paymentSessionId = '';
     let cashfreePaymentId: string | undefined;
 
-    if (!this.isMockMode && this.cashfree) {
-      try {
-        const response = await this.cashfree.PGCreateOrder({
-          order_id: orderId,
-          order_amount: dto.amount,
-          order_currency: 'INR',
-          customer_details: {
-            customer_id: user.id.replace(/-/g, '').slice(0, 40),
-            customer_email: user.email,
-            customer_phone: user.phone || '9999999999',
-            customer_name: user.name,
-          },
-          order_meta: {
-            return_url: returnUrl,
-          },
-          order_note: `Fractional investment in ${property.title}`,
-        });
+    try {
+      const response = await this.cashfree!.PGCreateOrder({
+        order_id: orderId,
+        order_amount: dto.amount,
+        order_currency: 'INR',
+        customer_details: {
+          customer_id: user.id.replace(/-/g, '').slice(0, 40),
+          customer_email: user.email,
+          customer_phone: user.phone || '9999999999',
+          customer_name: user.name,
+        },
+        order_meta: {
+          return_url: returnUrl,
+        },
+        order_note: `Fractional investment in ${property.title}`,
+      });
 
-        paymentSessionId = response.data.payment_session_id || paymentSessionId;
-        cashfreePaymentId = response.data.cf_order_id
-          ? String(response.data.cf_order_id)
-          : undefined;
-      } catch (error: unknown) {
-        const message =
-          (error as { response?: { data?: { message?: string } } })?.response
-            ?.data?.message || 'Failed to create Cashfree order';
-        this.logger.error(message);
-        throw new BadRequestException(message);
-      }
+      paymentSessionId = response.data.payment_session_id || '';
+      cashfreePaymentId = response.data.cf_order_id
+        ? String(response.data.cf_order_id)
+        : undefined;
+    } catch (error: unknown) {
+      const message =
+        (error as { response?: { data?: { message?: string } } })?.response
+          ?.data?.message || 'Failed to create payment order';
+      this.logger.error(message);
+      throw new BadRequestException(message);
+    }
+
+    if (!paymentSessionId) {
+      throw new BadRequestException('Payment gateway did not return a session');
     }
 
     const payment = await this.paymentsModel.create({
@@ -122,7 +137,6 @@ export class PaymentsService {
       metadata: {
         ownershipPercent,
         propertyTitle: property.title,
-        mock: this.isMockMode,
         platform: dto.platform ?? 'web',
       },
     });
@@ -144,19 +158,15 @@ export class PaymentsService {
       envName === 'production'
         ? 'https://payments.cashfree.com'
         : 'https://sandbox.cashfree.com';
-    const checkoutUrl = this.isMockMode
-      ? undefined
-      : `${checkoutHost}/pg/view/sessions/checkout?session_id=${encodeURIComponent(paymentSessionId)}`;
 
     return {
       paymentId: savedPayment.id,
       orderId,
       paymentSessionId,
-      checkoutUrl,
+      checkoutUrl: `${checkoutHost}/pg/view/sessions/checkout?session_id=${encodeURIComponent(paymentSessionId)}`,
       amount: dto.amount,
       currency: 'INR',
       ownershipPercent,
-      mockMode: this.isMockMode,
       property: {
         id: property.id,
         title: property.title,
@@ -166,6 +176,8 @@ export class PaymentsService {
   }
 
   async verifyOrder(orderId: string, userId?: string) {
+    this.assertPaymentsReady();
+
     const payment = await this.paymentsModel.findOne({ orderId }).exec();
     if (!payment) {
       throw new NotFoundException('Payment not found');
@@ -180,22 +192,17 @@ export class PaymentsService {
 
     let paid = false;
 
-    if (this.isMockMode) {
-      paid = true;
-    } else if (this.cashfree) {
-      try {
-        const response = await this.cashfree.PGFetchOrder(orderId);
-        const orderStatus = response.data.order_status;
-        paid = orderStatus === 'PAID';
-        if (response.data.cf_order_id) {
-          payment.cashfreePaymentId = String(response.data.cf_order_id);
-        }
-      } catch (error: unknown) {
-        const message =
-          (error as { response?: { data?: { message?: string } } })?.response
-            ?.data?.message || 'Failed to verify payment';
-        throw new BadRequestException(message);
+    try {
+      const response = await this.cashfree!.PGFetchOrder(orderId);
+      paid = response.data.order_status === 'PAID';
+      if (response.data.cf_order_id) {
+        payment.cashfreePaymentId = String(response.data.cf_order_id);
       }
+    } catch (error: unknown) {
+      const message =
+        (error as { response?: { data?: { message?: string } } })?.response
+          ?.data?.message || 'Failed to verify payment';
+      throw new BadRequestException(message);
     }
 
     if (paid) {
@@ -213,15 +220,6 @@ export class PaymentsService {
     }
 
     return this.toPaymentResponse(this.toPayment(payment));
-  }
-
-  async mockComplete(orderId: string, userId: string) {
-    if (!this.isMockMode) {
-      throw new BadRequestException(
-        'Mock complete is only available in sandbox mock mode',
-      );
-    }
-    return this.verifyOrder(orderId, userId);
   }
 
   async findMine(userId: string) {
@@ -242,14 +240,17 @@ export class PaymentsService {
       propertyId: payment.propertyId,
       investmentId: payment.investmentId,
       paymentSessionId: payment.paymentSessionId,
-      mockMode: this.isMockMode,
     };
   }
 
   private toPayment(doc: PaymentDocument, mapProperty = false): Payment {
     const plain = doc.toObject() as Payment & { propertyId?: unknown };
     plain.id = getDocId(doc);
-    if (mapProperty && plain.propertyId && typeof plain.propertyId === 'object') {
+    if (
+      mapProperty &&
+      plain.propertyId &&
+      typeof plain.propertyId === 'object'
+    ) {
       plain.property = plain.propertyId as Property;
       plain.propertyId = getDocId(plain.property as Property);
     }

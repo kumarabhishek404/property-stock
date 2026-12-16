@@ -46,7 +46,7 @@ export class UsersService {
 
   async findById(id: string): Promise<User | null> {
     const user = await this.usersModel.findById(id).exec();
-    return user ? this.toUser(user, true) : null;
+    return user ? this.toUser(user) : null;
   }
 
   async findByIdOrFail(id: string): Promise<User> {
@@ -67,27 +67,51 @@ export class UsersService {
   }
 
   async validatePassword(user: User, password: string): Promise<boolean> {
+    if (!password || !user.password) {
+      return false;
+    }
     return bcrypt.compare(password, user.password);
   }
 
   async ensureSeedAdmin(): Promise<void> {
     const adminEmail = 'admin@propertystock.com';
-    const existing = await this.findByEmail(adminEmail);
-    if (existing) return;
+    const existing = await this.usersModel.findOne({ email: adminEmail }).exec();
+    if (!existing) {
+      await this.create({
+        name: 'Platform Admin',
+        email: adminEmail,
+        password: 'Admin@123',
+        phone: '9999999999',
+        role: UserRole.ADMIN,
+      });
+      return;
+    }
 
-    await this.create({
-      name: 'Platform Admin',
-      email: adminEmail,
-      password: 'Admin@123',
-      phone: '9999999999',
-      role: UserRole.ADMIN,
-    });
+    // Repair accounts that were saved without a password hash
+    if (!existing.password) {
+      existing.password = await bcrypt.hash('Admin@123', 10);
+      await existing.save();
+    }
+  }
+
+  async ensurePassword(email: string, plainPassword: string): Promise<void> {
+    const user = await this.usersModel
+      .findOne({ email: email.toLowerCase() })
+      .exec();
+    if (!user) return;
+    if (!user.password) {
+      user.password = await bcrypt.hash(plainPassword, 10);
+      await user.save();
+    }
   }
 
   private toUser(doc: UserDocument, includePassword = false): User {
+    const passwordHash = doc.get('password') as string | undefined;
     const plain = doc.toObject() as User;
     plain.id = getDocId(doc);
-    if (!includePassword) {
+    if (includePassword) {
+      plain.password = passwordHash || plain.password;
+    } else {
       delete (plain as { password?: string }).password;
     }
     return plain;

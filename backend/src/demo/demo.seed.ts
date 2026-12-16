@@ -1,14 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { randomUUID } from 'crypto';
 import { UsersService } from '../users/users.service';
 import { Property, PropertyDocument } from '../properties/entities/property.entity';
 import {
   Investment,
   InvestmentDocument,
 } from '../investments/entities/investment.entity';
-import { Payment, PaymentDocument } from '../payments/entities/payment.entity';
 import {
   ListingRequest,
   ListingRequestDocument,
@@ -16,10 +14,8 @@ import {
 import {
   InvestmentStatus,
   ListingRequestStatus,
-  PaymentStatus,
   PropertyStatus,
   PropertyType,
-  TransactionType,
   UserRole,
 } from '../common/enums';
 import { LAND_IMAGES } from '../properties/properties.seed';
@@ -35,8 +31,6 @@ export class DemoSeed {
     private readonly propertiesModel: Model<PropertyDocument>,
     @InjectModel(Investment.name)
     private readonly investmentsModel: Model<InvestmentDocument>,
-    @InjectModel(Payment.name)
-    private readonly paymentsModel: Model<PaymentDocument>,
     @InjectModel(ListingRequest.name)
     private readonly listingRequestsModel: Model<ListingRequestDocument>,
   ) {}
@@ -54,6 +48,9 @@ export class DemoSeed {
         role: UserRole.USER,
       });
       this.logger.log('Created demo user Aarav Mehta');
+    } else {
+      await this.usersService.ensurePassword(email, 'User@123');
+      user = (await this.usersService.findByEmail(email))!;
     }
 
     await this.listingRequestsModel
@@ -123,34 +120,14 @@ export class DemoSeed {
       const amount = idx === 0 ? 150000 : 100000;
       const total = Number(propertyDoc.totalValue);
       const ownershipPercent = ((amount / total) * 100).toFixed(6);
-      const orderId = `PS_DEMO_${Date.now()}_${randomUUID().slice(0, 6)}`;
 
-      const payment = await this.paymentsModel.create({
-        userId: user.id,
-        propertyId,
-        type: TransactionType.BUY,
-        amount: amount.toFixed(2),
-        status: PaymentStatus.SUCCESS,
-        orderId,
-        paymentSessionId: `demo_session_${orderId}`,
-        metadata: {
-          demo: true,
-          ownershipPercent: Number(ownershipPercent),
-          propertyTitle: propertyDoc.title,
-        },
-      });
-
-      const investment = await this.investmentsModel.create({
+      await this.investmentsModel.create({
         userId: user.id,
         propertyId,
         amount: amount.toFixed(2),
         ownershipPercent,
         status: InvestmentStatus.ACTIVE,
-        paymentId: getDocId(payment),
       });
-
-      payment.investmentId = getDocId(investment);
-      await payment.save();
 
       const available = Math.max(0, Number(propertyDoc.availableValue) - amount);
       propertyDoc.availableValue = available.toFixed(2);

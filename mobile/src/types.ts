@@ -89,7 +89,6 @@ export interface BuyPaymentResponse {
   amount: number;
   currency: string;
   ownershipPercent: number;
-  mockMode: boolean;
   property: {
     id: string;
     title: string;
@@ -115,7 +114,6 @@ export interface PaymentVerifyResponse {
   propertyId: string;
   investmentId?: string;
   paymentSessionId?: string;
-  mockMode: boolean;
 }
 
 export interface CreatePropertyPayload {
