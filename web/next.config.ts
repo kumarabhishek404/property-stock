@@ -19,6 +19,12 @@ const nextConfig: NextConfig = {
         port: "3001",
         pathname: "/uploads/**",
       },
+      {
+        protocol: "http",
+        hostname: "54.153.241.235",
+        port: "3001",
+        pathname: "/uploads/**",
+      },
     ],
   },
 };
