@@ -16,12 +16,11 @@ export default function ImageSlider({
   eyebrow,
   title,
 }: ImageSliderProps) {
-  const slides = images.length
-    ? images
-    : [
-        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1600&q=80",
-      ];
+  const fallback =
+    "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1600&q=80";
+  const slides = images.length ? images : [fallback];
   const [index, setIndex] = useState(0);
+  const [broken, setBroken] = useState<Record<number, boolean>>({});
 
   const go = useCallback(
     (next: number) => {
@@ -53,12 +52,15 @@ export default function ImageSlider({
           }`}
         >
           <Image
-            src={src}
+            src={broken[i] ? fallback : src}
             alt={`${alt} ${i + 1}`}
             fill
             priority={i === 0}
             className="object-cover"
             sizes="100vw"
+            onError={() =>
+              setBroken((prev) => (prev[i] ? prev : { ...prev, [i]: true }))
+            }
           />
         </div>
       ))}

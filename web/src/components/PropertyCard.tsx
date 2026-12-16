@@ -1,5 +1,8 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import type { Property } from "@/lib/types";
 import { formatINR, formatPercent, titleCase, toNumber } from "@/lib/format";
 
@@ -11,7 +14,8 @@ type Props = {
 };
 
 export default function PropertyCard({ property }: Props) {
-  const image = property.images?.[0] || FALLBACK;
+  const primary = property.images?.[0] || FALLBACK;
+  const [image, setImage] = useState(primary);
   const imageCount = property.images?.length ?? 0;
   const funded =
     toNumber(property.totalValue) > 0
@@ -32,6 +36,9 @@ export default function PropertyCard({ property }: Props) {
           fill
           className="object-cover transition duration-700 group-hover:scale-[1.04]"
           sizes="(max-width: 768px) 100vw, 33vw"
+          onError={() => {
+            if (image !== FALLBACK) setImage(FALLBACK);
+          }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/35 via-transparent to-transparent opacity-80" />
         <div className="absolute left-3 top-3 rounded-full bg-cream/95 px-2.5 py-1 text-xs font-semibold text-ink backdrop-blur">

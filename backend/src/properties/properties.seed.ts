@@ -12,11 +12,11 @@ export const LAND_IMAGES = {
   rollingHills:
     'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=80',
   farmland:
-    'https://images.unsplash.com/photo-1560493676-04071c5fba47?auto=format&fit=crop&w=1600&q=80',
+    'https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=1600&q=80',
   goldenCrop:
     'https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=1600&q=80',
   ruralRoad:
-    'https://images.unsplash.com/photo-1444858291040-58f0b93d6b4d?auto=format&fit=crop&w=1600&q=80',
+    'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?auto=format&fit=crop&w=1600&q=80',
   mountainLand:
     'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80',
   emptyPlot:
