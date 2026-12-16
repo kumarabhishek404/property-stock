@@ -1,3 +1,6 @@
+const API_ORIGIN =
+  process.env.API_ORIGIN || "http://54.153.241.235:3001";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
@@ -25,6 +28,14 @@ const nextConfig = {
         pathname: "/uploads/**",
       },
     ],
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/backend/:path*",
+        destination: `${API_ORIGIN}/:path*`,
+      },
+    ];
   },
 };
 
