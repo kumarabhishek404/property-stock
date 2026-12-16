@@ -87,11 +87,12 @@ export class UsersService {
       return;
     }
 
-    // Repair accounts that were saved without a password hash
-    if (!existing.password) {
-      existing.password = await bcrypt.hash('Admin@123', 10);
-      await existing.save();
-    }
+    // Keep seeded admin credentials reliable across deploys/DB migrations
+    existing.name = existing.name || 'Platform Admin';
+    existing.role = UserRole.ADMIN;
+    existing.isActive = true;
+    existing.password = await bcrypt.hash('Admin@123', 10);
+    await existing.save();
   }
 
   async ensurePassword(email: string, plainPassword: string): Promise<void> {
@@ -99,10 +100,9 @@ export class UsersService {
       .findOne({ email: email.toLowerCase() })
       .exec();
     if (!user) return;
-    if (!user.password) {
-      user.password = await bcrypt.hash(plainPassword, 10);
-      await user.save();
-    }
+    user.password = await bcrypt.hash(plainPassword, 10);
+    user.isActive = true;
+    await user.save();
   }
 
   private toUser(doc: UserDocument, includePassword = false): User {
