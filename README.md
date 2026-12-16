@@ -10,7 +10,7 @@ Fractional real-estate investment platform — list properties, buy/sell ownersh
 | Website | Next.js | `3000` |
 | Admin panel | Next.js | `3002` |
 | Mobile | React Native (Expo) | Expo CLI |
-| Database | MongoDB 7 (Docker / Atlas / EC2) | `27017` |
+| Database | MongoDB Atlas / Docker | `property_stock` (prod), `property_stock_dev` (dev) |
 
 ## Features
 
@@ -24,13 +24,27 @@ Fractional real-estate investment platform — list properties, buy/sell ownersh
 
 ## Quick start
 
-### 1. Database
+### 1. Database (two Atlas DBs)
+
+| Environment | `NODE_ENV` | Database name |
+|---|---|---|
+| Local / development API | `development` | `property_stock_dev` |
+| Production API (EC2) | `production` | `property_stock` |
+
+Set both URIs in `backend/.env` (same cluster, different DB path):
+
+```env
+MONGODB_URI_DEVELOPMENT=mongodb+srv://USER:PASS@cluster.mongodb.net/property_stock_dev?...
+MONGODB_URI_PRODUCTION=mongodb+srv://USER:PASS@cluster.mongodb.net/property_stock?...
+```
+
+On first boot, seeds create sample users, properties, media assets, and demo investments in whichever DB the API connects to.
+
+Optional local Docker:
 
 ```bash
 docker compose up -d
 ```
-
-MongoDB is exposed on **host port 27017**.
 
 ### 2. API
 
@@ -38,11 +52,11 @@ MongoDB is exposed on **host port 27017**.
 cd backend
 cp .env.example .env   # already present for local dev
 npm install
-npm run start:dev
+npm run start:dev      # uses property_stock_dev
 ```
 
 API: [http://localhost:3001/api](http://localhost:3001/api)  
-Health: [http://localhost:3001/api/health](http://localhost:3001/api/health)
+Health: [http://localhost:3001/api/health](http://localhost:3001/api/health) — includes `environment` + `database`
 
 **Seeded accounts**
 

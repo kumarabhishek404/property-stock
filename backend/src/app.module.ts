@@ -14,23 +14,17 @@ import { DemoSeed } from './demo/demo.seed';
 import { ListingRequestsModule } from './listing-requests/listing-requests.module';
 import { MediaAssetsModule } from './media-assets/media-assets.module';
 import { MediaAssetsSeed } from './media-assets/media-assets.seed';
+import { resolveMongoUri } from './common/mongodb/resolve-uri';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     MongooseModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        const uri =
-          config.get<string>('MONGODB_URI') ||
-          config.get<string>('DATABASE_URL') ||
-          'mongodb://127.0.0.1:27017/property_stock';
-
-        return {
-          uri,
-          serverSelectionTimeoutMS: 10000,
-        };
-      },
+      useFactory: (config: ConfigService) => ({
+        uri: resolveMongoUri(config),
+        serverSelectionTimeoutMS: 10000,
+      }),
     }),
     AuthModule,
     UsersModule,
