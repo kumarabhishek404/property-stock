@@ -1,16 +1,27 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { MongooseModule } from '@nestjs/mongoose';
 import { DemoSeed } from './demo.seed';
 import { UsersModule } from '../users/users.module';
-import { Property } from '../properties/entities/property.entity';
-import { Investment } from '../investments/entities/investment.entity';
-import { Payment } from '../payments/entities/payment.entity';
-import { ListingRequest } from '../listing-requests/entities/listing-request.entity';
+import { Property, PropertySchema } from '../properties/entities/property.entity';
+import {
+  Investment,
+  InvestmentSchema,
+} from '../investments/entities/investment.entity';
+import { Payment, PaymentSchema } from '../payments/entities/payment.entity';
+import {
+  ListingRequest,
+  ListingRequestSchema,
+} from '../listing-requests/entities/listing-request.entity';
 
 @Module({
   imports: [
     UsersModule,
-    TypeOrmModule.forFeature([Property, Investment, Payment, ListingRequest]),
+    MongooseModule.forFeature([
+      { name: Property.name, schema: PropertySchema },
+      { name: Investment.name, schema: InvestmentSchema },
+      { name: Payment.name, schema: PaymentSchema },
+      { name: ListingRequest.name, schema: ListingRequestSchema },
+    ]),
   ],
   providers: [DemoSeed],
   exports: [DemoSeed],

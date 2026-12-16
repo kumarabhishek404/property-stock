@@ -1,49 +1,39 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  OneToMany,
-} from 'typeorm';
-import { Exclude } from 'class-transformer';
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument } from 'mongoose';
+import { randomUUID } from 'crypto';
 import { UserRole } from '../../common/enums';
-import { Investment } from '../../investments/entities/investment.entity';
-import { Property } from '../../properties/entities/property.entity';
+import { applyDocumentId } from '../../common/mongoose/document-id';
 
-@Entity('users')
+export type UserDocument = HydratedDocument<User>;
+
+@Schema({ timestamps: true, collection: 'users' })
 export class User {
-  @PrimaryGeneratedColumn('uuid')
+  @Prop({ type: String, default: () => randomUUID() })
+  _id: string;
+
   id: string;
 
-  @Column({ length: 120 })
+  @Prop({ required: true, maxlength: 120 })
   name: string;
 
-  @Column({ unique: true, length: 180 })
+  @Prop({ required: true, unique: true, lowercase: true, maxlength: 180 })
   email: string;
 
-  @Column({ length: 20, nullable: true })
+  @Prop({ maxlength: 20 })
   phone?: string;
 
-  @Column()
-  @Exclude()
+  @Prop({ required: true })
   password: string;
 
-  @Column({ type: 'enum', enum: UserRole, default: UserRole.USER })
+  @Prop({ type: String, enum: UserRole, default: UserRole.USER })
   role: UserRole;
 
-  @Column({ default: true })
+  @Prop({ default: true })
   isActive: boolean;
 
-  @OneToMany(() => Investment, (investment) => investment.user)
-  investments: Investment[];
-
-  @OneToMany(() => Property, (property) => property.listedBy)
-  listedProperties: Property[];
-
-  @CreateDateColumn()
   createdAt: Date;
-
-  @UpdateDateColumn()
   updatedAt: Date;
 }
+
+export const UserSchema = SchemaFactory.createForClass(User);
+applyDocumentId(UserSchema, ['password']);

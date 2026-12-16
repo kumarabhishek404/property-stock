@@ -3,30 +3,32 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { ListingRequest } from './entities/listing-request.entity';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import {
+  ListingRequest,
+  ListingRequestDocument,
+} from './entities/listing-request.entity';
 import {
   CreateListingRequestDto,
   ReviewListingRequestDto,
 } from './dto/listing-request.dto';
 import { User } from '../users/entities/user.entity';
-import {
-  ListingRequestStatus,
-  PropertyStatus,
-} from '../common/enums';
+import { ListingRequestStatus, PropertyStatus } from '../common/enums';
 import { PropertiesService } from '../properties/properties.service';
+import { Property } from '../properties/entities/property.entity';
+import { getDocId } from '../common/mongoose/document-id';
 
 @Injectable()
 export class ListingRequestsService {
   constructor(
-    @InjectRepository(ListingRequest)
-    private readonly requestsRepo: Repository<ListingRequest>,
+    @InjectModel(ListingRequest.name)
+    private readonly requestsModel: Model<ListingRequestDocument>,
     private readonly propertiesService: PropertiesService,
   ) {}
 
   async create(dto: CreateListingRequestDto, user: User) {
-    const request = this.requestsRepo.create({
+    const request = await this.requestsModel.create({
       requestedById: user.id,
       title: dto.title,
       description: dto.description,
@@ -45,40 +47,41 @@ export class ListingRequestsService {
       amenities: dto.amenities ?? [],
       status: ListingRequestStatus.PENDING,
     });
-    return this.requestsRepo.save(request);
+    return this.toRequest(request);
   }
 
   async findMine(userId: string) {
-    return this.requestsRepo.find({
-      where: { requestedById: userId },
-      relations: ['property'],
-      order: { createdAt: 'DESC' },
-    });
+    const requests = await this.requestsModel
+      .find({ requestedById: userId })
+      .populate('propertyId')
+      .sort({ createdAt: -1 })
+      .exec();
+    return requests.map((r) => this.toRequest(r, false, true));
   }
 
   async findAllAdmin() {
-    return this.requestsRepo.find({
-      relations: ['requestedBy', 'property'],
-      order: { createdAt: 'DESC' },
-    });
+    const requests = await this.requestsModel
+      .find()
+      .populate('requestedById')
+      .populate('propertyId')
+      .sort({ createdAt: -1 })
+      .exec();
+    return requests.map((r) => this.toRequest(r, true, true));
   }
 
   async findById(id: string) {
-    const request = await this.requestsRepo.findOne({
-      where: { id },
-      relations: ['requestedBy', 'property'],
-    });
+    const request = await this.requestsModel
+      .findById(id)
+      .populate('requestedById')
+      .populate('propertyId')
+      .exec();
     if (!request) {
       throw new NotFoundException('Listing request not found');
     }
-    return request;
+    return this.toRequest(request, true, true);
   }
 
-  async approve(
-    id: string,
-    admin: User,
-    dto: ReviewListingRequestDto,
-  ) {
+  async approve(id: string, admin: User, dto: ReviewListingRequestDto) {
     const request = await this.findById(id);
     if (request.status !== ListingRequestStatus.PENDING) {
       throw new BadRequestException('Only pending requests can be approved');
@@ -106,15 +109,17 @@ export class ListingRequestsService {
       admin,
     );
 
-    // Attribute listing to the requesting user for portfolio/display
     property.listedById = request.requestedById;
     await this.propertiesService.saveEntity(property);
 
-    request.status = ListingRequestStatus.APPROVED;
-    request.adminNote = dto.adminNote;
-    request.propertyId = property.id;
-    request.reviewedById = admin.id;
-    await this.requestsRepo.save(request);
+    await this.requestsModel
+      .findByIdAndUpdate(id, {
+        status: ListingRequestStatus.APPROVED,
+        adminNote: dto.adminNote,
+        propertyId: property.id,
+        reviewedById: admin.id,
+      })
+      .exec();
 
     return this.findById(id);
   }
@@ -125,10 +130,41 @@ export class ListingRequestsService {
       throw new BadRequestException('Only pending requests can be rejected');
     }
 
-    request.status = ListingRequestStatus.REJECTED;
-    request.adminNote = dto.adminNote || 'Rejected by admin';
-    request.reviewedById = admin.id;
-    await this.requestsRepo.save(request);
+    await this.requestsModel
+      .findByIdAndUpdate(id, {
+        status: ListingRequestStatus.REJECTED,
+        adminNote: dto.adminNote || 'Rejected by admin',
+        reviewedById: admin.id,
+      })
+      .exec();
     return this.findById(id);
+  }
+
+  private toRequest(
+    doc: ListingRequestDocument,
+    mapRequestedBy = false,
+    mapProperty = false,
+  ): ListingRequest {
+    const plain = doc.toObject() as ListingRequest & {
+      requestedById?: unknown;
+      propertyId?: unknown;
+    };
+    plain.id = getDocId(doc);
+
+    if (
+      mapRequestedBy &&
+      plain.requestedById &&
+      typeof plain.requestedById === 'object'
+    ) {
+      plain.requestedBy = plain.requestedById as User;
+      plain.requestedById = getDocId(plain.requestedBy as User);
+    }
+
+    if (mapProperty && plain.propertyId && typeof plain.propertyId === 'object') {
+      plain.property = plain.propertyId as Property;
+      plain.propertyId = getDocId(plain.property as Property);
+    }
+
+    return plain;
   }
 }

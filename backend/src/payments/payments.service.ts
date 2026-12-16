@@ -5,18 +5,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 import { Cashfree, CFEnvironment } from 'cashfree-pg';
 import { randomUUID } from 'crypto';
-import { Payment } from './entities/payment.entity';
+import { Payment, PaymentDocument } from './entities/payment.entity';
 import { CreateBuyPaymentDto } from './dto/payment.dto';
 import { InvestmentsService } from '../investments/investments.service';
-import {
-  PaymentStatus,
-  TransactionType,
-} from '../common/enums';
+import { PaymentStatus, TransactionType } from '../common/enums';
 import { User } from '../users/entities/user.entity';
+import { Property } from '../properties/entities/property.entity';
+import { getDocId } from '../common/mongoose/document-id';
 
 @Injectable()
 export class PaymentsService {
@@ -25,8 +24,8 @@ export class PaymentsService {
   private readonly isMockMode: boolean;
 
   constructor(
-    @InjectRepository(Payment)
-    private readonly paymentsRepo: Repository<Payment>,
+    @InjectModel(Payment.name)
+    private readonly paymentsModel: Model<PaymentDocument>,
     private readonly investmentsService: InvestmentsService,
     private readonly configService: ConfigService,
   ) {
@@ -42,7 +41,9 @@ export class PaymentsService {
 
     if (!this.isMockMode) {
       this.cashfree = new Cashfree(
-        envName === 'production' ? CFEnvironment.PRODUCTION : CFEnvironment.SANDBOX,
+        envName === 'production'
+          ? CFEnvironment.PRODUCTION
+          : CFEnvironment.SANDBOX,
         appId,
         secret,
       );
@@ -109,7 +110,7 @@ export class PaymentsService {
       }
     }
 
-    const payment = this.paymentsRepo.create({
+    const payment = await this.paymentsModel.create({
       userId: user.id,
       propertyId: dto.propertyId,
       type: TransactionType.BUY,
@@ -126,7 +127,7 @@ export class PaymentsService {
       },
     });
 
-    const savedPayment = await this.paymentsRepo.save(payment);
+    const savedPayment = this.toPayment(payment);
     const investment = await this.investmentsService.createPendingInvestment(
       user.id,
       dto.propertyId,
@@ -134,8 +135,9 @@ export class PaymentsService {
       savedPayment.id,
     );
 
+    payment.investmentId = investment.id;
+    await payment.save();
     savedPayment.investmentId = investment.id;
-    await this.paymentsRepo.save(savedPayment);
 
     const envName = this.configService.get<string>('CASHFREE_ENV', 'sandbox');
     const checkoutHost =
@@ -164,7 +166,7 @@ export class PaymentsService {
   }
 
   async verifyOrder(orderId: string, userId?: string) {
-    const payment = await this.paymentsRepo.findOne({ where: { orderId } });
+    const payment = await this.paymentsModel.findOne({ orderId }).exec();
     if (!payment) {
       throw new NotFoundException('Payment not found');
     }
@@ -173,13 +175,12 @@ export class PaymentsService {
     }
 
     if (payment.status === PaymentStatus.SUCCESS) {
-      return this.toPaymentResponse(payment);
+      return this.toPaymentResponse(this.toPayment(payment));
     }
 
     let paid = false;
 
     if (this.isMockMode) {
-      // Dev convenience: mock payments succeed on verify
       paid = true;
     } else if (this.cashfree) {
       try {
@@ -199,34 +200,37 @@ export class PaymentsService {
 
     if (paid) {
       payment.status = PaymentStatus.SUCCESS;
-      await this.paymentsRepo.save(payment);
+      await payment.save();
       if (payment.investmentId) {
         await this.investmentsService.activateInvestment(payment.investmentId);
       }
     } else {
       payment.status = PaymentStatus.FAILED;
-      await this.paymentsRepo.save(payment);
+      await payment.save();
       if (payment.investmentId) {
         await this.investmentsService.cancelPending(payment.investmentId);
       }
     }
 
-    return this.toPaymentResponse(payment);
+    return this.toPaymentResponse(this.toPayment(payment));
   }
 
   async mockComplete(orderId: string, userId: string) {
     if (!this.isMockMode) {
-      throw new BadRequestException('Mock complete is only available in sandbox mock mode');
+      throw new BadRequestException(
+        'Mock complete is only available in sandbox mock mode',
+      );
     }
     return this.verifyOrder(orderId, userId);
   }
 
   async findMine(userId: string) {
-    return this.paymentsRepo.find({
-      where: { userId },
-      relations: ['property'],
-      order: { createdAt: 'DESC' },
-    });
+    const payments = await this.paymentsModel
+      .find({ userId })
+      .populate('propertyId')
+      .sort({ createdAt: -1 })
+      .exec();
+    return payments.map((p) => this.toPayment(p, true));
   }
 
   private toPaymentResponse(payment: Payment) {
@@ -240,5 +244,15 @@ export class PaymentsService {
       paymentSessionId: payment.paymentSessionId,
       mockMode: this.isMockMode,
     };
+  }
+
+  private toPayment(doc: PaymentDocument, mapProperty = false): Payment {
+    const plain = doc.toObject() as Payment & { propertyId?: unknown };
+    plain.id = getDocId(doc);
+    if (mapProperty && plain.propertyId && typeof plain.propertyId === 'object') {
+      plain.property = plain.propertyId as Property;
+      plain.propertyId = getDocId(plain.property as Property);
+    }
+    return plain;
   }
 }

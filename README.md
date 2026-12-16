@@ -6,11 +6,11 @@ Fractional real-estate investment platform — list properties, buy/sell ownersh
 
 | App | Tech | Port |
 |---|---|---|
-| API | NestJS + TypeORM + PostgreSQL | `3001` |
+| API | NestJS + Mongoose + MongoDB | `3001` |
 | Website | Next.js | `3000` |
 | Admin panel | Next.js | `3002` |
 | Mobile | React Native (Expo) | Expo CLI |
-| Database | PostgreSQL 16 (Docker / Render) | `5432` |
+| Database | MongoDB 7 (Docker / Atlas / EC2) | `27017` |
 
 ## Features
 
@@ -30,7 +30,7 @@ Fractional real-estate investment platform — list properties, buy/sell ownersh
 docker compose up -d
 ```
 
-Postgres is exposed on **host port 5432**.
+MongoDB is exposed on **host port 27017**.
 
 ### 2. API
 

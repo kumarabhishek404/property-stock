@@ -1,54 +1,48 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument } from 'mongoose';
+import { randomUUID } from 'crypto';
 import { InvestmentStatus } from '../../common/enums';
+import { applyDocumentId } from '../../common/mongoose/document-id';
 import { User } from '../../users/entities/user.entity';
 import { Property } from '../../properties/entities/property.entity';
 
-@Entity('investments')
+export type InvestmentDocument = HydratedDocument<Investment>;
+
+@Schema({ timestamps: true, collection: 'investments' })
 export class Investment {
-  @PrimaryGeneratedColumn('uuid')
+  @Prop({ type: String, default: () => randomUUID() })
+  _id: string;
+
   id: string;
 
-  @Column({ type: 'uuid' })
+  @Prop({ type: String, ref: User.name, required: true, index: true })
   userId: string;
 
-  @Column({ type: 'uuid' })
+  @Prop({ type: String, ref: Property.name, required: true, index: true })
   propertyId: string;
 
-  /** Amount invested in INR */
-  @Column({ type: 'decimal', precision: 14, scale: 2 })
+  @Prop({ required: true })
   amount: string;
 
-  /** Ownership share as percentage of total property value */
-  @Column({ type: 'decimal', precision: 10, scale: 6 })
+  @Prop({ required: true })
   ownershipPercent: string;
 
-  @Column({ type: 'enum', enum: InvestmentStatus, default: InvestmentStatus.PENDING })
+  @Prop({
+    type: String,
+    enum: InvestmentStatus,
+    default: InvestmentStatus.PENDING,
+  })
   status: InvestmentStatus;
 
-  @Column({ type: 'uuid', nullable: true })
+  @Prop({ type: String })
   paymentId?: string;
 
-  @ManyToOne(() => User, (user) => user.investments, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'userId' })
-  user: User;
+  user?: User;
+  property?: Property;
 
-  @ManyToOne(() => Property, (property) => property.investments, {
-    onDelete: 'CASCADE',
-  })
-  @JoinColumn({ name: 'propertyId' })
-  property: Property;
-
-  @CreateDateColumn()
   createdAt: Date;
-
-  @UpdateDateColumn()
   updatedAt: Date;
 }
+
+export const InvestmentSchema = SchemaFactory.createForClass(Investment);
+applyDocumentId(InvestmentSchema);

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Property } from './entities/property.entity';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { Property, PropertyDocument } from './entities/property.entity';
 import { PropertyStatus, PropertyType } from '../common/enums';
 import { UsersService } from '../users/users.service';
 
@@ -36,8 +36,8 @@ export class PropertiesSeed {
   private readonly logger = new Logger(PropertiesSeed.name);
 
   constructor(
-    @InjectRepository(Property)
-    private readonly propertiesRepo: Repository<Property>,
+    @InjectModel(Property.name)
+    private readonly propertiesModel: Model<PropertyDocument>,
     private readonly usersService: UsersService,
   ) {}
 
@@ -162,7 +162,6 @@ export class PropertiesSeed {
       },
     ];
 
-    // Rebrand old building/flat seed rows in place (keeps FKs / investments)
     const legacyMap: Array<{ from: string; to: SampleProperty }> = [
       { from: 'Skyline Residences, Bandra West', to: samples[0] },
       { from: 'Tech Park Offices, Whitefield', to: samples[1] },
@@ -171,9 +170,8 @@ export class PropertiesSeed {
     ];
 
     for (const { from, to } of legacyMap) {
-      const legacies = await this.propertiesRepo.find({ where: { title: from } });
+      const legacies = await this.propertiesModel.find({ title: from }).exec();
       for (const [index, legacy] of legacies.entries()) {
-        // First match takes the mapped land sample; extras become a unique land variant
         const payload =
           index === 0
             ? to
@@ -187,16 +185,16 @@ export class PropertiesSeed {
           status: legacy.status,
           listedById: admin.id,
         });
-        await this.propertiesRepo.save(legacy);
+        await legacy.save();
         this.logger.log(`Rebranded listing "${from}" → "${payload.title}"`);
       }
     }
 
     let created = 0;
     for (const sample of samples) {
-      const existing = await this.propertiesRepo.findOne({
-        where: { title: sample.title },
-      });
+      const existing = await this.propertiesModel
+        .findOne({ title: sample.title })
+        .exec();
       if (existing) {
         Object.assign(existing, {
           ...sample,
@@ -204,10 +202,10 @@ export class PropertiesSeed {
           status: existing.status,
           listedById: admin.id,
         });
-        await this.propertiesRepo.save(existing);
+        await existing.save();
         continue;
       }
-      await this.propertiesRepo.save(this.propertiesRepo.create(sample));
+      await this.propertiesModel.create(sample);
       created += 1;
     }
 

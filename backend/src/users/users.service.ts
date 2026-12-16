@@ -3,45 +3,50 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 import * as bcrypt from 'bcrypt';
-import { User } from './entities/user.entity';
+import { User, UserDocument } from './entities/user.entity';
 import { UserRole } from '../common/enums';
 import { RegisterDto } from '../auth/dto/auth.dto';
+import { getDocId } from '../common/mongoose/document-id';
 
 @Injectable()
 export class UsersService {
   constructor(
-    @InjectRepository(User)
-    private readonly usersRepo: Repository<User>,
+    @InjectModel(User.name)
+    private readonly usersModel: Model<UserDocument>,
   ) {}
 
   async create(dto: RegisterDto): Promise<User> {
-    const existing = await this.usersRepo.findOne({
-      where: { email: dto.email.toLowerCase() },
-    });
+    const existing = await this.usersModel
+      .findOne({ email: dto.email.toLowerCase() })
+      .exec();
     if (existing) {
       throw new ConflictException('Email already registered');
     }
 
     const password = await bcrypt.hash(dto.password, 10);
-    const user = this.usersRepo.create({
+    const user = await this.usersModel.create({
       name: dto.name,
       email: dto.email.toLowerCase(),
       phone: dto.phone,
       password,
       role: dto.role === UserRole.ADMIN ? UserRole.ADMIN : UserRole.USER,
     });
-    return this.usersRepo.save(user);
+    return this.toUser(user);
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    return this.usersRepo.findOne({ where: { email: email.toLowerCase() } });
+    const user = await this.usersModel
+      .findOne({ email: email.toLowerCase() })
+      .exec();
+    return user ? this.toUser(user, true) : null;
   }
 
   async findById(id: string): Promise<User | null> {
-    return this.usersRepo.findOne({ where: { id } });
+    const user = await this.usersModel.findById(id).exec();
+    return user ? this.toUser(user, true) : null;
   }
 
   async findByIdOrFail(id: string): Promise<User> {
@@ -53,10 +58,12 @@ export class UsersService {
   }
 
   async findAll(): Promise<User[]> {
-    return this.usersRepo.find({
-      order: { createdAt: 'DESC' },
-      select: ['id', 'name', 'email', 'phone', 'role', 'isActive', 'createdAt'],
-    });
+    const users = await this.usersModel
+      .find()
+      .select('name email phone role isActive createdAt')
+      .sort({ createdAt: -1 })
+      .exec();
+    return users.map((u) => this.toUser(u));
   }
 
   async validatePassword(user: User, password: string): Promise<boolean> {
@@ -75,5 +82,14 @@ export class UsersService {
       phone: '9999999999',
       role: UserRole.ADMIN,
     });
+  }
+
+  private toUser(doc: UserDocument, includePassword = false): User {
+    const plain = doc.toObject() as User;
+    plain.id = getDocId(doc);
+    if (!includePassword) {
+      delete (plain as { password?: string }).password;
+    }
+    return plain;
   }
 }

@@ -3,18 +3,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Investment } from './entities/investment.entity';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { Investment, InvestmentDocument } from './entities/investment.entity';
 import { PropertiesService } from '../properties/properties.service';
 import { InvestmentStatus, PropertyStatus } from '../common/enums';
 import { User } from '../users/entities/user.entity';
+import { Property } from '../properties/entities/property.entity';
+import { getDocId } from '../common/mongoose/document-id';
 
 @Injectable()
 export class InvestmentsService {
   constructor(
-    @InjectRepository(Investment)
-    private readonly investmentsRepo: Repository<Investment>,
+    @InjectModel(Investment.name)
+    private readonly investmentsModel: Model<InvestmentDocument>,
     private readonly propertiesService: PropertiesService,
   ) {}
 
@@ -64,7 +66,7 @@ export class InvestmentsService {
       amount,
     );
 
-    const investment = this.investmentsRepo.create({
+    const investment = await this.investmentsModel.create({
       userId,
       propertyId,
       amount: amount.toFixed(2),
@@ -73,52 +75,49 @@ export class InvestmentsService {
       paymentId,
     });
 
-    return this.investmentsRepo.save(investment);
+    return this.toInvestment(investment);
   }
 
   async activateInvestment(investmentId: string): Promise<Investment> {
-    const investment = await this.investmentsRepo.findOne({
-      where: { id: investmentId },
-    });
+    const investment = await this.investmentsModel.findById(investmentId).exec();
     if (!investment) {
       throw new NotFoundException('Investment not found');
     }
 
     investment.status = InvestmentStatus.ACTIVE;
-    await this.investmentsRepo.save(investment);
+    await investment.save();
     await this.propertiesService.adjustAvailableValue(
       investment.propertyId,
       -Number(investment.amount),
     );
-    return investment;
+    return this.toInvestment(investment);
   }
 
   async cancelPending(investmentId: string): Promise<void> {
-    const investment = await this.investmentsRepo.findOne({
-      where: { id: investmentId },
-    });
+    const investment = await this.investmentsModel.findById(investmentId).exec();
     if (!investment || investment.status !== InvestmentStatus.PENDING) return;
     investment.status = InvestmentStatus.CANCELLED;
-    await this.investmentsRepo.save(investment);
+    await investment.save();
   }
 
   async findMyInvestments(userId: string): Promise<Investment[]> {
-    return this.investmentsRepo.find({
-      where: { userId },
-      relations: ['property'],
-      order: { createdAt: 'DESC' },
-    });
+    const investments = await this.investmentsModel
+      .find({ userId })
+      .populate('propertyId')
+      .sort({ createdAt: -1 })
+      .exec();
+    return investments.map((i) => this.toInvestment(i, true));
   }
 
   async findByIdForUser(id: string, userId: string): Promise<Investment> {
-    const investment = await this.investmentsRepo.findOne({
-      where: { id, userId },
-      relations: ['property'],
-    });
+    const investment = await this.investmentsModel
+      .findOne({ _id: id, userId })
+      .populate('propertyId')
+      .exec();
     if (!investment) {
       throw new NotFoundException('Investment not found');
     }
-    return investment;
+    return this.toInvestment(investment, true);
   }
 
   async sellPartial(
@@ -154,7 +153,14 @@ export class InvestmentsService {
       ).toFixed(6);
     }
 
-    await this.investmentsRepo.save(investment);
+    await this.investmentsModel
+      .findByIdAndUpdate(investmentId, {
+        amount: investment.amount,
+        ownershipPercent: investment.ownershipPercent,
+        status: investment.status,
+      })
+      .exec();
+
     await this.propertiesService.adjustAvailableValue(
       investment.propertyId,
       sellAmount,
@@ -183,14 +189,23 @@ export class InvestmentsService {
     };
   }
 
-  /**
-   * Profit share for an investment relative to full property return.
-   * Example: property 50L, invest 1L, property earns 5L profit → investor gets 10% of 5L = 50k
-   */
   calculateProfitShare(
     ownershipPercent: number,
     propertyProfit: number,
   ): number {
     return (ownershipPercent / 100) * propertyProfit;
+  }
+
+  private toInvestment(
+    doc: InvestmentDocument,
+    mapProperty = false,
+  ): Investment {
+    const plain = doc.toObject() as Investment & { propertyId?: unknown };
+    plain.id = getDocId(doc);
+    if (mapProperty && plain.propertyId && typeof plain.propertyId === 'object') {
+      plain.property = plain.propertyId as Property;
+      plain.propertyId = getDocId(plain.property as Property);
+    }
+    return plain;
   }
 }

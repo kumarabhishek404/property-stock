@@ -1,63 +1,56 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument } from 'mongoose';
+import { randomUUID } from 'crypto';
 import { PaymentStatus, TransactionType } from '../../common/enums';
+import { applyDocumentId } from '../../common/mongoose/document-id';
 import { User } from '../../users/entities/user.entity';
 import { Property } from '../../properties/entities/property.entity';
 
-@Entity('payments')
+export type PaymentDocument = HydratedDocument<Payment>;
+
+@Schema({ timestamps: true, collection: 'payments' })
 export class Payment {
-  @PrimaryGeneratedColumn('uuid')
+  @Prop({ type: String, default: () => randomUUID() })
+  _id: string;
+
   id: string;
 
-  @Column({ type: 'uuid' })
+  @Prop({ type: String, ref: User.name, required: true, index: true })
   userId: string;
 
-  @Column({ type: 'uuid' })
+  @Prop({ type: String, ref: Property.name, required: true, index: true })
   propertyId: string;
 
-  @Column({ type: 'uuid', nullable: true })
+  @Prop({ type: String })
   investmentId?: string;
 
-  @Column({ type: 'enum', enum: TransactionType })
+  @Prop({ type: String, enum: TransactionType, required: true })
   type: TransactionType;
 
-  @Column({ type: 'decimal', precision: 14, scale: 2 })
+  @Prop({ required: true })
   amount: string;
 
-  @Column({ type: 'enum', enum: PaymentStatus, default: PaymentStatus.CREATED })
+  @Prop({ type: String, enum: PaymentStatus, default: PaymentStatus.CREATED })
   status: PaymentStatus;
 
-  /** Cashfree order id */
-  @Column({ length: 120, unique: true })
+  @Prop({ required: true, unique: true, maxlength: 120 })
   orderId: string;
 
-  @Column({ length: 120, nullable: true })
+  @Prop({ maxlength: 120 })
   cashfreePaymentId?: string;
 
-  @Column({ type: 'text', nullable: true })
+  @Prop()
   paymentSessionId?: string;
 
-  @Column({ type: 'simple-json', nullable: true })
+  @Prop({ type: Object })
   metadata?: Record<string, unknown>;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'userId' })
-  user: User;
+  user?: User;
+  property?: Property;
 
-  @ManyToOne(() => Property, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'propertyId' })
-  property: Property;
-
-  @CreateDateColumn()
   createdAt: Date;
-
-  @UpdateDateColumn()
   updatedAt: Date;
 }
+
+export const PaymentSchema = SchemaFactory.createForClass(Payment);
+applyDocumentId(PaymentSchema);

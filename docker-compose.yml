@@ -1,16 +1,14 @@
 services:
-  postgres:
-    image: postgres:16
-    container_name: propertystock-postgres
+  mongodb:
+    image: mongo:7
+    container_name: propertystock-mongo
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "27017:27017"
     environment:
-      POSTGRES_DB: property_stock
-      POSTGRES_USER: propertystock
-      POSTGRES_PASSWORD: propertystock
+      MONGO_INITDB_DATABASE: property_stock
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mongodb_data:/data/db
 
 volumes:
-  postgres_data:
+  mongodb_data:

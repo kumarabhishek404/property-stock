@@ -1,93 +1,84 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  OneToMany,
-  JoinColumn,
-} from 'typeorm';
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument } from 'mongoose';
+import { randomUUID } from 'crypto';
 import { PropertyStatus, PropertyType } from '../../common/enums';
+import { applyDocumentId } from '../../common/mongoose/document-id';
 import { User } from '../../users/entities/user.entity';
 import { Investment } from '../../investments/entities/investment.entity';
 
-@Entity('properties')
+export type PropertyDocument = HydratedDocument<Property>;
+
+@Schema({ timestamps: true, collection: 'properties' })
 export class Property {
-  @PrimaryGeneratedColumn('uuid')
+  @Prop({ type: String, default: () => randomUUID() })
+  _id: string;
+
   id: string;
 
-  @Column({ length: 200 })
+  @Prop({ required: true, maxlength: 200 })
   title: string;
 
-  @Column({ type: 'text' })
+  @Prop({ required: true })
   description: string;
 
-  @Column({ type: 'enum', enum: PropertyType })
+  @Prop({ type: String, enum: PropertyType, required: true })
   type: PropertyType;
 
-  @Column({ length: 120 })
+  @Prop({ required: true, maxlength: 120 })
   city: string;
 
-  @Column({ length: 120 })
+  @Prop({ required: true, maxlength: 120 })
   state: string;
 
-  @Column({ length: 255 })
+  @Prop({ required: true, maxlength: 255 })
   address: string;
 
-  @Column({ length: 12, nullable: true })
+  @Prop({ maxlength: 12 })
   pincode?: string;
 
-  /** Total property value in INR (e.g. 5000000 for 50 lakhs) */
-  @Column({ type: 'decimal', precision: 14, scale: 2 })
+  /** Total property value in INR as decimal string */
+  @Prop({ required: true })
   totalValue: string;
 
-  /** Minimum investment amount allowed */
-  @Column({ type: 'decimal', precision: 14, scale: 2, default: 10000 })
+  @Prop({ default: '10000.00' })
   minInvestment: string;
 
-  /** Amount still available for investment */
-  @Column({ type: 'decimal', precision: 14, scale: 2 })
+  @Prop({ required: true })
   availableValue: string;
 
-  /** Expected annual return percentage, e.g. 8.5 */
-  @Column({ type: 'decimal', precision: 5, scale: 2, default: 0 })
+  @Prop({ default: '0.00' })
   expectedReturnPercent: string;
 
-  @Column({ type: 'simple-json', nullable: true })
+  @Prop({ type: [String], default: [] })
   images?: string[];
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Prop()
   areaSqft?: string;
 
-  @Column({ type: 'int', nullable: true })
+  @Prop()
   bedrooms?: number;
 
-  @Column({ type: 'int', nullable: true })
+  @Prop()
   bathrooms?: number;
 
-  @Column({ type: 'simple-json', nullable: true })
+  @Prop({ type: [String], default: [] })
   amenities?: string[];
 
-  @Column({ type: 'enum', enum: PropertyStatus, default: PropertyStatus.DRAFT })
+  @Prop({ type: String, enum: PropertyStatus, default: PropertyStatus.DRAFT })
   status: PropertyStatus;
 
-  @Column({ type: 'uuid', nullable: true })
+  @Prop({ type: String, ref: User.name })
   listedById?: string;
 
-  @ManyToOne(() => User, (user) => user.listedProperties, {
-    nullable: true,
-    onDelete: 'SET NULL',
-  })
-  @JoinColumn({ name: 'listedById' })
   listedBy?: User;
+  investments?: Investment[];
 
-  @OneToMany(() => Investment, (investment) => investment.property)
-  investments: Investment[];
-
-  @CreateDateColumn()
   createdAt: Date;
-
-  @UpdateDateColumn()
   updatedAt: Date;
 }
+
+export const PropertySchema = SchemaFactory.createForClass(Property);
+applyDocumentId(PropertySchema);
+PropertySchema.index({ title: 1 });
+PropertySchema.index({ status: 1, createdAt: -1 });
+PropertySchema.index({ city: 1 });

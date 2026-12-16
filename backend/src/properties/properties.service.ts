@@ -3,22 +3,26 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Property } from './entities/property.entity';
+import { InjectModel } from '@nestjs/mongoose';
+import { FilterQuery, Model } from 'mongoose';
+import { Property, PropertyDocument } from './entities/property.entity';
 import { CreatePropertyDto, UpdatePropertyDto } from './dto/property.dto';
 import { PropertyStatus, UserRole } from '../common/enums';
 import { User } from '../users/entities/user.entity';
+import { Investment } from '../investments/entities/investment.entity';
+import { getDocId } from '../common/mongoose/document-id';
 
 @Injectable()
 export class PropertiesService {
   constructor(
-    @InjectRepository(Property)
-    private readonly propertiesRepo: Repository<Property>,
+    @InjectModel(Property.name)
+    private readonly propertiesModel: Model<PropertyDocument>,
+    @InjectModel(Investment.name)
+    private readonly investmentsModel: Model<Investment>,
   ) {}
 
   async create(dto: CreatePropertyDto, user: User): Promise<Property> {
-    const property = this.propertiesRepo.create({
+    const property = await this.propertiesModel.create({
       title: dto.title,
       description: dto.description,
       type: dto.type,
@@ -38,11 +42,17 @@ export class PropertiesService {
       status: dto.status ?? PropertyStatus.LISTED,
       listedById: user.id,
     });
-    return this.propertiesRepo.save(property);
+    return this.toProperty(property);
   }
 
   async saveEntity(property: Property): Promise<Property> {
-    return this.propertiesRepo.save(property);
+    const updated = await this.propertiesModel
+      .findByIdAndUpdate(property.id, property, { new: true })
+      .exec();
+    if (!updated) {
+      throw new NotFoundException('Property not found');
+    }
+    return this.toProperty(updated);
   }
 
   async findPublicListed(filters?: {
@@ -50,54 +60,75 @@ export class PropertiesService {
     type?: string;
     search?: string;
   }): Promise<Property[]> {
-    const qb = this.propertiesRepo
-      .createQueryBuilder('property')
-      .where('property.status IN (:...statuses)', {
-        statuses: [PropertyStatus.LISTED, PropertyStatus.FULLY_FUNDED],
-      })
-      .orderBy('property.createdAt', 'DESC');
+    const query: FilterQuery<PropertyDocument> = {
+      status: {
+        $in: [PropertyStatus.LISTED, PropertyStatus.FULLY_FUNDED],
+      },
+    };
 
     if (filters?.city) {
-      qb.andWhere('LOWER(property.city) = LOWER(:city)', {
-        city: filters.city,
-      });
+      query.city = new RegExp(`^${escapeRegex(filters.city)}$`, 'i');
     }
     if (filters?.type) {
-      qb.andWhere('property.type = :type', { type: filters.type });
+      query.type = filters.type;
     }
     if (filters?.search) {
-      qb.andWhere(
-        '(LOWER(property.title) LIKE :q OR LOWER(property.city) LIKE :q OR LOWER(property.address) LIKE :q)',
-        { q: `%${filters.search.toLowerCase()}%` },
-      );
+      const q = new RegExp(escapeRegex(filters.search), 'i');
+      query.$or = [{ title: q }, { city: q }, { address: q }];
     }
 
-    return qb.getMany();
+    const properties = await this.propertiesModel
+      .find(query)
+      .sort({ createdAt: -1 })
+      .exec();
+    return properties.map((p) => this.toProperty(p));
   }
 
   async findAllAdmin(): Promise<Property[]> {
-    return this.propertiesRepo.find({
-      relations: ['listedBy'],
-      order: { createdAt: 'DESC' },
-    });
+    const properties = await this.propertiesModel
+      .find()
+      .populate('listedById')
+      .sort({ createdAt: -1 })
+      .exec();
+    return properties.map((p) => this.toProperty(p, true));
   }
 
   async findMine(userId: string): Promise<Property[]> {
-    return this.propertiesRepo.find({
-      where: { listedById: userId },
-      order: { createdAt: 'DESC' },
-    });
+    const properties = await this.propertiesModel
+      .find({ listedById: userId })
+      .sort({ createdAt: -1 })
+      .exec();
+    return properties.map((p) => this.toProperty(p));
   }
 
   async findById(id: string): Promise<Property> {
-    const property = await this.propertiesRepo.findOne({
-      where: { id },
-      relations: ['listedBy', 'investments', 'investments.user'],
-    });
+    const property = await this.propertiesModel
+      .findById(id)
+      .populate('listedById')
+      .exec();
     if (!property) {
       throw new NotFoundException('Property not found');
     }
-    return property;
+
+    const investments = await this.investmentsModel
+      .find({ propertyId: getDocId(property) })
+      .populate('userId')
+      .exec();
+
+    const result = this.toProperty(property, true);
+    result.investments = investments.map((inv) => {
+      const plain = inv.toObject() as Investment & {
+        userId?: unknown;
+        user?: User;
+      };
+      plain.id = getDocId(inv);
+      if (plain.userId && typeof plain.userId === 'object') {
+        plain.user = plain.userId as User;
+        plain.userId = getDocId(plain.user as User);
+      }
+      return plain;
+    });
+    return result;
   }
 
   async update(
@@ -108,54 +139,36 @@ export class PropertiesService {
     const property = await this.findById(id);
     this.assertCanManage(property, user);
 
-    const {
-      title,
-      description,
-      type,
-      city,
-      state,
-      address,
-      pincode,
-      minInvestment,
-      expectedReturnPercent,
-      images,
-      areaSqft,
-      bedrooms,
-      bathrooms,
-      amenities,
-      status,
-    } = dto;
-
-    if (title !== undefined) property.title = title;
-    if (description !== undefined) property.description = description;
-    if (type !== undefined) property.type = type;
-    if (city !== undefined) property.city = city;
-    if (state !== undefined) property.state = state;
-    if (address !== undefined) property.address = address;
-    if (pincode !== undefined) property.pincode = pincode;
-    if (images !== undefined) property.images = images;
-    if (bedrooms !== undefined) property.bedrooms = bedrooms;
-    if (bathrooms !== undefined) property.bathrooms = bathrooms;
-    if (amenities !== undefined) property.amenities = amenities;
-    if (status !== undefined) property.status = status;
-    if (minInvestment !== undefined) {
-      property.minInvestment = minInvestment.toFixed(2);
+    if (dto.title !== undefined) property.title = dto.title;
+    if (dto.description !== undefined) property.description = dto.description;
+    if (dto.type !== undefined) property.type = dto.type;
+    if (dto.city !== undefined) property.city = dto.city;
+    if (dto.state !== undefined) property.state = dto.state;
+    if (dto.address !== undefined) property.address = dto.address;
+    if (dto.pincode !== undefined) property.pincode = dto.pincode;
+    if (dto.images !== undefined) property.images = dto.images;
+    if (dto.bedrooms !== undefined) property.bedrooms = dto.bedrooms;
+    if (dto.bathrooms !== undefined) property.bathrooms = dto.bathrooms;
+    if (dto.amenities !== undefined) property.amenities = dto.amenities;
+    if (dto.status !== undefined) property.status = dto.status;
+    if (dto.minInvestment !== undefined) {
+      property.minInvestment = dto.minInvestment.toFixed(2);
     }
-    if (expectedReturnPercent !== undefined) {
-      property.expectedReturnPercent = expectedReturnPercent.toFixed(2);
+    if (dto.expectedReturnPercent !== undefined) {
+      property.expectedReturnPercent = dto.expectedReturnPercent.toFixed(2);
     }
-    if (areaSqft !== undefined) {
-      property.areaSqft = areaSqft.toFixed(2);
+    if (dto.areaSqft !== undefined) {
+      property.areaSqft = dto.areaSqft.toFixed(2);
     }
 
-    await this.propertiesRepo.save(property);
+    await this.saveEntity(property);
     return this.findById(id);
   }
 
   async remove(id: string, user: User): Promise<{ message: string }> {
     const property = await this.findById(id);
     this.assertCanManage(property, user);
-    await this.propertiesRepo.remove(property);
+    await this.propertiesModel.findByIdAndDelete(id).exec();
     return { message: 'Property deleted' };
   }
 
@@ -174,7 +187,7 @@ export class PropertiesService {
     } else if (property.status === PropertyStatus.FULLY_FUNDED && next > 0) {
       property.status = PropertyStatus.LISTED;
     }
-    return this.propertiesRepo.save(property);
+    return this.saveEntity(property);
   }
 
   private assertCanManage(property: Property, user: User) {
@@ -183,4 +196,22 @@ export class PropertiesService {
       throw new ForbiddenException('You cannot manage this property');
     }
   }
+
+  private toProperty(doc: PropertyDocument, mapListedBy = false): Property {
+    const plain = doc.toObject() as Property & { listedById?: unknown };
+    plain.id = getDocId(doc);
+    if (
+      mapListedBy &&
+      plain.listedById &&
+      typeof plain.listedById === 'object'
+    ) {
+      plain.listedBy = plain.listedById as User;
+      plain.listedById = getDocId(plain.listedBy as User);
+    }
+    return plain;
+  }
+}
+
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
