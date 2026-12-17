@@ -1,29 +1,29 @@
 import type { Metadata } from "next";
-import { Figtree, Syne } from "next/font/google";
+import { Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
-const syne = Syne({
-  variable: "--font-syne",
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
-const figtree = Figtree({
-  variable: "--font-figtree",
-  subsets: ["latin"],
+const notoDevanagari = Noto_Sans_Devanagari({
+  variable: "--font-noto-devanagari",
+  subsets: ["devanagari"],
   weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "PropertyStock — Fractional real estate investing",
-    template: "%s · PropertyStock",
+    default: "JWB – Jameen Wale Bhaiya | Buy, Sell & Rent Property",
+    template: "%s · JWB",
   },
   description:
-    "Browse listed properties, invest fractional amounts, and manage your real-estate portfolio with PropertyStock.",
+    "JWB – Jameen Wale Bhaiya. खरीदिए, बेचिए और रेंट पर लीजिए-दीजिए विश्वास के साथ। Prayagraj-first real estate ecosystem for property, construction, legal, PMS and security.",
 };
 
 export default function RootLayout({
@@ -32,9 +32,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="hi">
       <body
-        className={`${syne.variable} ${figtree.variable} flex min-h-screen flex-col antialiased`}
+        className={`${jakarta.variable} ${notoDevanagari.variable} flex min-h-screen flex-col antialiased`}
       >
         <AuthProvider>
           <Navbar />

@@ -1,23 +1,27 @@
 import type { Metadata } from "next";
-import { Figtree, Syne } from "next/font/google";
+import { Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
-const syne = Syne({
-  variable: "--font-syne",
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
-const figtree = Figtree({
-  variable: "--font-figtree",
-  subsets: ["latin"],
+const noto = Noto_Sans_Devanagari({
+  variable: "--font-noto-devanagari",
+  subsets: ["devanagari"],
   weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "PropertyStock Admin",
-  description: "Admin panel for PropertyStock inventory and users",
+  title: {
+    default: "JWB Admin Portal",
+    template: "%s · JWB Admin",
+  },
+  description:
+    "JWB – Jameen Wale Bhaiya central business management CRM for properties, CRM, PMS, PSS and associates.",
 };
 
 export default function RootLayout({
@@ -27,7 +31,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${syne.variable} ${figtree.variable} antialiased`}>
+      <body className={`${jakarta.variable} ${noto.variable} antialiased`}>
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

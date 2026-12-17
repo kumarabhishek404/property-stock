@@ -87,7 +87,7 @@ function PaymentReturnInner() {
           <p className="text-sm text-ink/65">
             Order <span className="font-medium text-ink">{result.orderId}</span>
           </p>
-          <div className="rounded-xl border border-line bg-sand/50 p-5">
+          <div className="rounded-md border border-line bg-sand/50 p-5">
             <p className="text-xs uppercase tracking-wide text-ink/45">Status</p>
             <p className="mt-1 font-heading text-2xl font-semibold text-ink">
               {titleCase(result.status)}

@@ -1,51 +1,118 @@
 import Link from "next/link";
+import { SITE } from "@/lib/site";
+
+const cols = [
+  {
+    title: "Property",
+    links: [
+      { href: "/buy", label: "Buy Property" },
+      { href: "/sell", label: "Sell Property" },
+      { href: "/rent", label: "Rent Property" },
+      { href: "/buy/company-projects", label: "Company Projects" },
+    ],
+  },
+  {
+    title: "Services",
+    links: [
+      { href: "/construction", label: "Construction" },
+      { href: "/legal-advisory", label: "Legal Advisory" },
+      { href: "/property-management", label: "Property Management" },
+      { href: "/property-security-system", label: "Property Security" },
+    ],
+  },
+  {
+    title: "Join JWB",
+    links: [
+      { href: "/associates", label: "Become an Associate" },
+      { href: "/login", label: "Partner Login" },
+      { href: "/about", label: "About Us" },
+      { href: "/contact", label: "Contact" },
+    ],
+  },
+];
 
 export default function Footer() {
   return (
-    <footer className="mt-auto border-t border-line/80 bg-ink text-cream">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr]">
+    <footer className="mt-auto border-t border-white/10 bg-secondary text-white">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1.45fr_1fr_1fr_1fr_1.15fr]">
         <div>
-          <div className="flex items-center gap-2.5">
-            <span className="logo-mark">P</span>
-            <p className="font-heading text-xl font-semibold">PropertyStock</p>
+          <div className="flex items-center gap-3">
+            <span className="logo-mark">JWB</span>
+            <div>
+              <p className="font-heading text-lg font-extrabold tracking-tight">
+                {SITE.brand}
+              </p>
+              <p className="text-xs font-medium text-white/55">Jameen Wale Bhaiya</p>
+            </div>
           </div>
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-cream/70">
-            Fractional ownership for Indian plots and jameen. Invest what you can,
-            earn proportional returns, and exit on your schedule.
+          <p className="font-hindi mt-5 text-[0.95rem] font-medium leading-relaxed text-gold">
+            {SITE.taglineHi}
+          </p>
+          <p className="mt-3 max-w-sm text-sm font-medium leading-relaxed text-white/65">
+            Prayagraj-first real estate ecosystem for buying, selling, renting,
+            construction, legal support, property management and security.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-6 text-sm">
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cream/45">
-              Explore
+
+        {cols.map((col) => (
+          <div key={col.title} className="space-y-3 text-sm">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/40">
+              {col.title}
             </p>
-            <Link href="/properties" className="block text-cream/80 hover:text-cream">
-              Properties
-            </Link>
-            <Link href="/dashboard" className="block text-cream/80 hover:text-cream">
-              Portfolio
-            </Link>
-            <Link href="/register" className="block text-cream/80 hover:text-cream">
-              Create account
-            </Link>
+            {col.links.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="block font-semibold text-white/75 transition hover:translate-x-0.5 hover:text-gold"
+              >
+                {link.label}
+              </Link>
+            ))}
           </div>
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cream/45">
-              Demo
-            </p>
-            <p className="text-cream/80">user@propertystock.com</p>
-            <p className="text-cream/80">User@123</p>
-            <Link href="/login" className="block font-medium text-mint hover:text-cream">
-              Sign in as demo →
+        ))}
+
+        <div className="space-y-3 text-sm">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/40">
+            Contact
+          </p>
+          <a href={`tel:${SITE.phone}`} className="block font-bold text-white hover:text-gold">
+            {SITE.phoneDisplay}
+          </a>
+          <a
+            href={SITE.whatsappUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="block font-semibold text-white/85 hover:text-gold"
+          >
+            WhatsApp
+          </a>
+          <a href={`mailto:${SITE.email}`} className="block font-medium text-white/75 hover:text-gold">
+            {SITE.email}
+          </a>
+          <p className="leading-relaxed font-medium text-white/55">{SITE.office}</p>
+        </div>
+      </div>
+
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 text-xs font-medium text-white/45 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>
+            © {new Date().getFullYear()} {SITE.brandFull}. All rights reserved.
+          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <Link href="/privacy" className="hover:text-white">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-white">
+              Terms
+            </Link>
+            <Link href="/refund-policy" className="hover:text-white">
+              Refund Policy
+            </Link>
+            <Link href="/disclaimer" className="hover:text-white">
+              Disclaimer
             </Link>
           </div>
         </div>
-      </div>
-      <div className="border-t border-cream/10">
-        <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-cream/45 sm:px-6">
-          © {new Date().getFullYear()} PropertyStock. Investments carry market
-          and liquidity risk.
-        </p>
       </div>
     </footer>
   );

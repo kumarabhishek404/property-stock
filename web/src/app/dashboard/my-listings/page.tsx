@@ -68,7 +68,7 @@ export default function MyListingRequestsPage() {
       {loading ? (
         <LoadingBlock label="Loading requests…" />
       ) : error ? (
-        <p className="mt-8 rounded-xl border border-copper/40 bg-copper/10 px-4 py-3 text-sm">
+        <p className="mt-8 rounded-md border border-copper/40 bg-copper/10 px-4 py-3 text-sm">
           {error}
         </p>
       ) : requests.length === 0 ? (
@@ -135,7 +135,7 @@ function StatusPill({ status }: { status: ListingRequest["status"] }) {
         ? "bg-copper/15 text-copper"
         : "bg-sand text-ink/70";
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide ${styles}`}>
+    <span className={`rounded-md px-3 py-1 text-xs font-semibold uppercase tracking-wide ${styles}`}>
       {titleCase(status)}
     </span>
   );

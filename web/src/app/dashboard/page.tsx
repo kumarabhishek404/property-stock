@@ -80,7 +80,7 @@ export default function DashboardPage() {
   if (error) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-12">
-        <p className="rounded-xl border border-copper/40 bg-copper/10 px-4 py-3 text-sm">
+        <p className="rounded-md border border-copper/40 bg-copper/10 px-4 py-3 text-sm">
           {error}
         </p>
       </div>
@@ -107,7 +107,7 @@ export default function DashboardPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/dashboard/my-listings"
-            className="rounded-xl border border-line bg-white/70 px-4 py-2.5 text-sm font-medium text-ink transition hover:border-forest hover:text-forest"
+            className="rounded-md border border-line bg-white/70 px-4 py-2.5 text-sm font-medium text-ink transition hover:border-forest hover:text-forest"
           >
             My requests
           </Link>
@@ -142,7 +142,7 @@ export default function DashboardPage() {
       </Stagger>
 
       {message && (
-        <p className="mt-6 rounded-xl border border-line bg-sand/70 px-4 py-3 text-sm text-ink">
+        <p className="mt-6 rounded-md border border-line bg-sand/70 px-4 py-3 text-sm text-ink">
           {message}
         </p>
       )}
@@ -172,7 +172,7 @@ export default function DashboardPage() {
                 <article
                   className="surface-panel grid gap-4 overflow-hidden p-4 transition hover:border-mint/35 sm:grid-cols-[140px_1.2fr_1fr] sm:items-center sm:p-5"
                 >
-                  <div className="relative hidden aspect-[4/3] overflow-hidden rounded-xl bg-sand sm:block">
+                  <div className="relative hidden aspect-[4/3] overflow-hidden rounded-md bg-sand sm:block">
                     <Image
                       src={image}
                       alt={investment.property?.title || "Property"}
@@ -234,7 +234,7 @@ export default function DashboardPage() {
                     <button
                       type="submit"
                       disabled={busyId === investment.id}
-                      className="rounded-xl border border-copper px-4 py-2 text-sm font-semibold text-copper transition hover:bg-copper hover:text-cream disabled:opacity-60"
+                      className="rounded-md border border-copper px-4 py-2 text-sm font-semibold text-copper transition hover:bg-copper hover:text-cream disabled:opacity-60"
                     >
                       {busyId === investment.id ? "Selling…" : "Sell holding"}
                     </button>

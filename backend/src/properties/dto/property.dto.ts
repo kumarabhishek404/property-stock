@@ -1,7 +1,9 @@
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Min,
@@ -80,6 +82,18 @@ export class CreatePropertyDto {
   @IsOptional()
   @IsEnum(PropertyStatus)
   status?: PropertyStatus;
+
+  @IsOptional()
+  @IsString()
+  listingType?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  featured?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  visibility?: Record<string, boolean>;
 }
 
 export class UpdatePropertyDto {
@@ -153,4 +167,22 @@ export class UpdatePropertyDto {
   @IsOptional()
   @IsEnum(PropertyStatus)
   status?: PropertyStatus;
+
+  @IsOptional()
+  @IsString()
+  listingType?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  featured?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  visibility?: Record<string, boolean>;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1000)
+  totalValue?: number;
 }

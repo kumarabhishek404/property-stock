@@ -2,7 +2,7 @@
 
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FadeIn, LoadingBlock } from "@/components/motion/Motion";
+import { LoadingBlock } from "@/components/motion/Motion";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -14,6 +14,7 @@ function LoginForm() {
 
   const [email, setEmail] = useState("admin@propertystock.com");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -29,56 +30,57 @@ function LoginForm() {
     setSubmitting(true);
     try {
       await login(email.trim(), password);
+      void remember;
       router.replace(next.startsWith("/") ? next : "/");
     } catch (err) {
-      const message =
+      setError(
         err instanceof ApiError
           ? err.message
-          : "Unable to sign in. Check your credentials.";
-      setError(message);
+          : "Unable to sign in. Check your credentials.",
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-4 py-10">
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "linear-gradient(135deg, rgba(20,92,84,0.12), transparent 40%), linear-gradient(225deg, rgba(196,132,74,0.12), transparent 35%)",
-        }}
-      />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-bg px-4 py-10">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(6,74,40,0.14),transparent_42%),radial-gradient(circle_at_85%_10%,rgba(231,185,52,0.18),transparent_36%),radial-gradient(circle_at_50%_100%,rgba(11,53,36,0.08),transparent_40%)]" />
 
-      <FadeIn className="relative w-full max-w-md overflow-hidden rounded-3xl border border-line bg-cream/90 shadow-[0_30px_80px_-40px_rgba(11,46,43,0.45)] backdrop-blur">
-        <div className="border-b border-line bg-ink px-8 py-7 text-cream">
-          <p className="font-display text-3xl font-bold tracking-tight">
-            PropertyStock
-          </p>
-          <p className="mt-2 text-sm text-cream/60">
-            Admin access for inventory &amp; users
+      <div className="relative w-full max-w-md overflow-hidden rounded-lg border border-line bg-white shadow-[0_30px_80px_-40px_rgba(11,53,36,0.5)] animate-fade-up">
+        <div className="border-b border-line bg-[linear-gradient(145deg,#0b3524_0%,#064a28_70%)] px-8 py-8 text-white">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-md bg-white/10 text-xs font-extrabold ring-1 ring-white/15">
+              JWB
+            </span>
+            <div>
+              <p className="text-xl font-extrabold tracking-tight">Admin Portal</p>
+              <p className="text-xs font-medium text-white/60">Jameen Wale Bhaiya</p>
+            </div>
+          </div>
+          <p className="font-hindi mt-5 text-[0.95rem] font-medium leading-relaxed text-gold">
+            खरीदिए, बेचिए और रेंट पर लीजिए-दीजिए विश्वास के साथ।
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 px-8 py-8">
           <div>
-            <h1 className="font-display text-2xl font-semibold text-ink">
-              Sign in
+            <h1 className="text-2xl font-extrabold tracking-tight text-ink">
+              Secure login
             </h1>
-            <p className="mt-1 text-sm text-ink/55">
-              Use an admin account to continue.
+            <p className="mt-1.5 text-sm font-medium text-muted">
+              Invite-only access for JWB operations team.
             </p>
           </div>
 
           {error ? (
-            <div className="rounded-xl border border-copper/35 bg-copper/10 px-3 py-2.5 text-sm text-ink">
+            <div className="rounded-md border border-danger/25 bg-danger/5 px-3 py-2.5 text-sm font-medium text-danger">
               {error}
             </div>
           ) : null}
 
           <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-ink/70">
+            <span className="mb-1.5 block text-xs font-extrabold uppercase tracking-[0.08em] text-muted">
               Email
             </span>
             <input
@@ -92,7 +94,7 @@ function LoginForm() {
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-ink/70">
+            <span className="mb-1.5 block text-xs font-extrabold uppercase tracking-[0.08em] text-muted">
               Password
             </span>
             <input
@@ -106,19 +108,31 @@ function LoginForm() {
             />
           </label>
 
+          <div className="flex items-center justify-between text-sm">
+            <label className="flex items-center gap-2 font-medium text-muted">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+              />
+              Remember me
+            </label>
+            <span className="text-xs font-semibold text-muted/70">OTP / 2FA soon</span>
+          </div>
+
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl bg-forest py-3 text-sm font-semibold text-cream transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn-primary w-full !py-3.5 disabled:opacity-60"
           >
-            {submitting ? "Signing in…" : "Enter admin panel"}
+            {submitting ? "Signing in…" : "Enter command centre"}
           </button>
 
-          <p className="text-center text-xs text-ink/45">
+          <p className="text-center text-xs font-medium text-muted">
             Seed admin: admin@propertystock.com
           </p>
         </form>
-      </FadeIn>
+      </div>
     </div>
   );
 }
@@ -127,7 +141,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-cream">
+        <div className="flex min-h-screen items-center justify-center bg-bg">
           <LoadingBlock label="Loading admin sign in…" />
         </div>
       }

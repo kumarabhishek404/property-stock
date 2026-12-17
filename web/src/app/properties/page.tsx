@@ -124,7 +124,7 @@ export default function PropertiesPage() {
       {loading ? (
         <LoadingBlock label="Loading listings…" />
       ) : error ? (
-        <p className="mt-10 rounded-xl border border-copper/40 bg-copper/10 px-4 py-3 text-sm">
+        <p className="mt-10 rounded-md border border-copper/40 bg-copper/10 px-4 py-3 text-sm">
           {error}
         </p>
       ) : properties.length === 0 ? (

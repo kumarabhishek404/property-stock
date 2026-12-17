@@ -95,6 +95,10 @@ export function PropertyForm({
   const [status, setStatus] = useState<PropertyStatus>(
     initial?.status ?? "draft",
   );
+  const [listingType, setListingType] = useState(
+    initial?.listingType ?? "buy",
+  );
+  const [featured, setFeatured] = useState(Boolean(initial?.featured));
 
   const addImages = (urls: string[]) => {
     setImages((prev) => {
@@ -164,6 +168,8 @@ export function PropertyForm({
         bathrooms: toNumberOrUndefined(bathrooms),
         amenities: amenities.length ? amenities : undefined,
         status,
+        listingType,
+        featured,
       };
       await onSubmit(payload);
       return;
@@ -177,6 +183,8 @@ export function PropertyForm({
       state: state.trim(),
       address: address.trim(),
       pincode: pincode.trim() || undefined,
+      listingType,
+      featured,
       minInvestment: toNumberOrUndefined(minInvestment),
       expectedReturnPercent: toNumberOrUndefined(expectedReturnPercent),
       images,
@@ -192,7 +200,7 @@ export function PropertyForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
       {error ? (
-        <div className="rounded-xl border border-copper/30 bg-copper/10 px-4 py-3 text-sm text-ink">
+        <div className="rounded-md border border-copper/30 bg-copper/10 px-4 py-3 text-sm text-ink">
           {error}
         </div>
       ) : null}
@@ -234,6 +242,28 @@ export function PropertyForm({
                 label: titleCase(s),
               }))}
             />
+          </Field>
+          <Field label="Listing type">
+            <Select
+              aria-label="Listing type"
+              value={listingType}
+              onChange={setListingType}
+              options={[
+                { value: "buy", label: "Buy" },
+                { value: "sell", label: "Sell" },
+                { value: "rent", label: "Rent" },
+              ]}
+            />
+          </Field>
+          <Field label="Featured">
+            <label className="flex h-[42px] items-center gap-2 rounded-md border border-line bg-white px-3 text-sm">
+              <input
+                type="checkbox"
+                checked={featured}
+                onChange={(e) => setFeatured(e.target.checked)}
+              />
+              Show as featured listing
+            </label>
           </Field>
           <Field label="Description" className="md:col-span-2">
             <textarea
@@ -373,13 +403,13 @@ export function PropertyForm({
         />
 
         {mediaError ? (
-          <div className="rounded-xl border border-copper/30 bg-copper/10 px-4 py-3 text-sm text-ink">
+          <div className="rounded-md border border-copper/30 bg-copper/10 px-4 py-3 text-sm text-ink">
             {mediaError}
           </div>
         ) : null}
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-cream transition hover:bg-ink">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-forest px-4 py-2.5 text-sm font-semibold text-cream transition hover:bg-ink">
             <input
               ref={fileInputRef}
               type="file"
@@ -412,7 +442,7 @@ export function PropertyForm({
           <button
             type="button"
             onClick={handleAddUrl}
-            className="rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest"
+            className="rounded-md border border-line bg-white px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest"
           >
             Add URL
           </button>
@@ -432,7 +462,7 @@ export function PropertyForm({
         </div>
 
         {images.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line bg-white/60 px-4 py-8 text-center text-sm text-ink/45">
+          <p className="rounded-md border border-dashed border-line bg-white/60 px-4 py-8 text-center text-sm text-ink/45">
             No images yet. Upload files or add URLs to build the gallery slider.
           </p>
         ) : (
@@ -440,7 +470,7 @@ export function PropertyForm({
             {images.map((url, index) => (
               <li
                 key={`${url}-${index}`}
-                className="group relative overflow-hidden rounded-xl border border-line bg-white"
+                className="group relative overflow-hidden rounded-md border border-line bg-white"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -480,7 +510,7 @@ export function PropertyForm({
         <button
           type="submit"
           disabled={submitting || uploading}
-          className="rounded-xl bg-forest px-5 py-2.5 text-sm font-semibold text-cream transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-md bg-forest px-5 py-2.5 text-sm font-semibold text-cream transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting
             ? "Saving…"

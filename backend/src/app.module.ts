@@ -11,10 +11,13 @@ import { AppController } from './app.controller';
 import { PropertiesSeed } from './properties/properties.seed';
 import { DemoModule } from './demo/demo.module';
 import { DemoSeed } from './demo/demo.seed';
+import { JwbDemoSeed } from './demo/jwb-demo.seed';
 import { ListingRequestsModule } from './listing-requests/listing-requests.module';
 import { MediaAssetsModule } from './media-assets/media-assets.module';
 import { MediaAssetsSeed } from './media-assets/media-assets.seed';
 import { resolveMongoUri } from './common/mongodb/resolve-uri';
+import { CrmModule } from './crm/crm.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -33,6 +36,8 @@ import { resolveMongoUri } from './common/mongodb/resolve-uri';
     PaymentsModule,
     ListingRequestsModule,
     MediaAssetsModule,
+    CrmModule,
+    AdminModule,
     DemoModule,
   ],
   controllers: [AppController],
@@ -42,6 +47,7 @@ export class AppModule implements OnModuleInit {
     private readonly usersService: UsersService,
     private readonly propertiesSeed: PropertiesSeed,
     private readonly demoSeed: DemoSeed,
+    private readonly jwbDemoSeed: JwbDemoSeed,
     private readonly mediaAssetsSeed: MediaAssetsSeed,
   ) {}
 
@@ -50,5 +56,6 @@ export class AppModule implements OnModuleInit {
     await this.propertiesSeed.seedIfEmpty();
     await this.mediaAssetsSeed.seedIfEmpty();
     await this.demoSeed.seedDemoUser();
+    await this.jwbDemoSeed.seed();
   }
 }

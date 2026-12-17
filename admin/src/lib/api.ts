@@ -1,7 +1,11 @@
 import { getApiBaseUrl } from "./api-base";
 import type {
+  AdminAnalytics,
+  AdminDashboard,
   AuthResponse,
+  ContactRequest,
   CreatePropertyPayload,
+  Lead,
   ListingRequest,
   Property,
   UpdatePropertyPayload,
@@ -130,6 +134,72 @@ export function rejectListingRequest(
     method: "POST",
     token,
     body: JSON.stringify({ adminNote }),
+  });
+}
+
+export function getAdminDashboard(token: string) {
+  return api<AdminDashboard>("/admin/dashboard", { token });
+}
+
+export function getAdminAnalytics(token: string, rangeDays = 90) {
+  return api<AdminAnalytics>(`/admin/analytics?range=${rangeDays}`, { token });
+}
+
+export function getContacts(token: string) {
+  return api<ContactRequest[]>("/admin/contacts", { token });
+}
+
+export function updateContact(
+  id: string,
+  payload: Partial<ContactRequest>,
+  token: string,
+) {
+  return api<ContactRequest>(`/admin/contacts/${id}`, {
+    method: "PATCH",
+    token,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function convertContactToLead(id: string, token: string) {
+  return api<{ contact: ContactRequest; lead: Lead }>(
+    `/admin/contacts/${id}/convert-lead`,
+    { method: "POST", token, body: JSON.stringify({}) },
+  );
+}
+
+export function getLeads(token: string) {
+  return api<Lead[]>("/admin/leads", { token });
+}
+
+export function createLead(
+  payload: {
+    name: string;
+    phone: string;
+    email?: string;
+    enquiryType: string;
+    source?: string;
+    location?: string;
+    notes?: string;
+  },
+  token: string,
+) {
+  return api<Lead>("/admin/leads", {
+    method: "POST",
+    token,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateLead(
+  id: string,
+  payload: Partial<Lead>,
+  token: string,
+) {
+  return api<Lead>(`/admin/leads/${id}`, {
+    method: "PATCH",
+    token,
+    body: JSON.stringify(payload),
   });
 }
 

@@ -67,6 +67,32 @@ export class Property {
   @Prop({ type: String, enum: PropertyStatus, default: PropertyStatus.DRAFT })
   status: PropertyStatus;
 
+  /** buy | sell | rent — marketplace listing intent */
+  @Prop({ default: 'buy', maxlength: 20 })
+  listingType?: string;
+
+  @Prop({ default: false })
+  featured?: boolean;
+
+  @Prop({
+    type: Object,
+    default: () => ({
+      showPhotos: true,
+      showOwnerName: false,
+      showContactNumber: false,
+      showExactLocation: false,
+      showApproximateLocation: true,
+      showPrice: true,
+      showMeasurements: true,
+      showVideos: true,
+      showDescription: true,
+      showDocuments: false,
+      enableEnquiry: true,
+      enableContact: true,
+    }),
+  })
+  visibility?: Record<string, boolean>;
+
   @Prop({ type: String, ref: User.name })
   listedById?: string;
 

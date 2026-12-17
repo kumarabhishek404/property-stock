@@ -35,7 +35,7 @@ export default function InvestPanel({ property }: Props) {
   }
 
   return (
-    <div className="rounded-xl border border-line bg-cream p-5 shadow-[0_20px_50px_-40px_rgba(11,46,43,0.5)]">
+    <div className="rounded-md border border-line bg-cream p-5 shadow-[0_20px_50px_-40px_rgba(11,46,43,0.5)]">
       <h2 className="font-heading text-xl font-semibold text-ink">Invest</h2>
       <p className="mt-1 text-sm text-ink/60">
         Preview ownership for this plot. Online payments will be connected soon.

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { PropertyForm } from "@/components/PropertyForm";
+import { VisibilityControls } from "@/components/VisibilityControls";
 import {
   ApiError,
   deleteProperty,
@@ -125,7 +126,7 @@ export default function EditPropertyPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-line bg-white/75 p-6 sm:p-8">
+      <div className="rounded-lg border border-line bg-white/75 p-6 sm:p-8">
         <PropertyForm
           mode="edit"
           initial={property}
@@ -134,6 +135,11 @@ export default function EditPropertyPage() {
           onSubmit={handleSubmit}
         />
       </div>
+
+      <VisibilityControls
+        property={property}
+        onSaved={(updated) => setProperty(updated)}
+      />
     </div>
   );
 }

@@ -40,6 +40,9 @@ export class PropertiesService {
       bathrooms: dto.bathrooms,
       amenities: dto.amenities ?? [],
       status: dto.status ?? PropertyStatus.LISTED,
+      listingType: dto.listingType ?? 'buy',
+      featured: dto.featured ?? false,
+      visibility: dto.visibility,
       listedById: user.id,
     });
     return this.toProperty(property);
@@ -151,6 +154,12 @@ export class PropertiesService {
     if (dto.bathrooms !== undefined) property.bathrooms = dto.bathrooms;
     if (dto.amenities !== undefined) property.amenities = dto.amenities;
     if (dto.status !== undefined) property.status = dto.status;
+    if (dto.listingType !== undefined) property.listingType = dto.listingType;
+    if (dto.featured !== undefined) property.featured = dto.featured;
+    if (dto.visibility !== undefined) property.visibility = dto.visibility;
+    if (dto.totalValue !== undefined) {
+      property.totalValue = dto.totalValue.toFixed(2);
+    }
     if (dto.minInvestment !== undefined) {
       property.minInvestment = dto.minInvestment.toFixed(2);
     }

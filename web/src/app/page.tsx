@@ -3,42 +3,97 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import HomeSearchBar from "@/components/HomeSearchBar";
 import PropertyCard from "@/components/PropertyCard";
-import { Reveal, Stagger, StaggerItem } from "@/components/motion/Motion";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { SITE } from "@/lib/site";
 import type { MediaAsset, Property } from "@/lib/types";
 
 const HERO_FALLBACK = {
-  url: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2400&q=80",
-  alt: "Open green land and plots under wide sky",
+  url: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=2400&q=80",
+  alt: "Indian residential plotted development",
 };
 
-const STEPS = [
+const ACTIONS = [
   {
-    step: "01",
-    title: "Pick a plot or jameen",
-    body: "Browse open plots, farmland, and gated layouts with clear survey details and expected appreciation.",
+    href: "/buy",
+    en: "BUY",
+    hi: "प्रॉपर्टी खरीदें",
+    desc: "Plots, houses, flats & commercial",
   },
   {
-    step: "02",
-    title: "Invest any amount",
-    body: "Put in ₹25,000 on a ₹1 crore land parcel and own a proportional share of the jameen.",
+    href: "/sell",
+    en: "SELL",
+    hi: "प्रॉपर्टी बेचें",
+    desc: "List with 4-side measurements",
   },
   {
-    step: "03",
-    title: "Earn & exit",
-    body: "Track land value growth in your portfolio, then sell part or all of your holding when you want liquidity.",
+    href: "/rent",
+    en: "RENT",
+    hi: "किराये पर लें या दें",
+    desc: "Find or list rental homes",
   },
-];
+] as const;
+
+const SERVICES = [
+  {
+    href: "/construction",
+    title: "Construction Services",
+    body: "घर बनाने से लेकर renovation तक — JWB के साथ।",
+  },
+  {
+    href: "/legal-advisory",
+    title: "Legal Advisory",
+    body: "Registry, title check, mutation और rent agreements.",
+  },
+  {
+    href: "/property-management",
+    title: "Property Management",
+    body: "Vacant property care, rent collection और reports.",
+  },
+  {
+    href: "/property-security-system",
+    title: "Property Security (PSS)",
+    body: "Inspections, boundary wall और CCTV monitoring.",
+  },
+] as const;
+
+const WHY = [
+  "Direct, transparent property conversations — no runaround.",
+  "Buy, sell and rent workflows under one trusted brand.",
+  "Prayagraj-first, built to expand city by city.",
+  "Admin-approved listings with visibility controls.",
+  "Construction, legal, PMS and security in one ecosystem.",
+  "Associate network for sourcing, sales and field work.",
+] as const;
+
+const FAQS = [
+  {
+    q: "Does JWB only work in Prayagraj?",
+    a: "We launch with Prayagraj focus, but the platform is built for multi-city expansion across India.",
+  },
+  {
+    q: "Can I browse without registering?",
+    a: "Yes. Browse and search freely. Login is required for enquiries, listings and paid services.",
+  },
+  {
+    q: "Are property documents public?",
+    a: "No. Registry and ownership documents stay private — only authorised staff can access them.",
+  },
+] as const;
 
 export default function HomePage() {
-  const [featured, setFeatured] = useState<Property[]>([]);
+  const { user } = useAuth();
+  const [listings, setListings] = useState<Property[]>([]);
+  const [loading, setLoading] = useState(true);
   const [hero, setHero] = useState(HERO_FALLBACK);
 
   useEffect(() => {
     api<Property[]>("/properties", { auth: false })
-      .then((data) => setFeatured(data.slice(0, 3)))
-      .catch(() => setFeatured([]));
+      .then((data) => setListings(data))
+      .catch(() => setListings([]))
+      .finally(() => setLoading(false));
 
     api<MediaAsset>("/media-assets/hero", { auth: false })
       .then((asset) =>
@@ -50,127 +105,258 @@ export default function HomePage() {
       .catch(() => setHero(HERO_FALLBACK));
   }, []);
 
+  const featured = listings.slice(0, 3);
+  const recent = listings.slice(0, 6);
+  const land = listings.filter((p) => p.type === "land").slice(0, 3);
+  const residential = listings.filter((p) => p.type === "residential").slice(0, 3);
+  const commercial = listings.filter((p) => p.type === "commercial").slice(0, 3);
+
   return (
     <>
-      <section className="relative min-h-[calc(100vh-4.25rem)] overflow-hidden">
+      <section className="relative min-h-[88vh] overflow-hidden">
         <Image
           src={hero.url}
           alt={hero.alt}
           fill
           priority
-          className="object-cover scale-105 animate-[soft-pulse_18s_ease-in-out_infinite]"
+          className="object-cover"
           sizes="100vw"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink/88 via-ink/55 to-ink/15" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_78%,rgba(196,132,74,0.22),transparent_42%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(105deg,rgba(11,53,36,0.92)_0%,rgba(6,74,40,0.72)_48%,rgba(11,53,36,0.45)_100%)]" />
 
-        <div className="relative mx-auto flex min-h-[calc(100vh-4.25rem)] max-w-6xl flex-col justify-end px-4 pb-16 pt-24 sm:px-6 sm:pb-20 md:justify-center md:pb-0">
-          <p className="animate-fade-up font-heading text-5xl font-bold tracking-tight text-cream sm:text-6xl md:text-7xl lg:text-8xl">
-            PropertyStock
+        <div className="relative mx-auto flex min-h-[88vh] max-w-7xl flex-col justify-center px-4 py-16 sm:px-6">
+          <p className="animate-fade-up section-eyebrow !text-gold">
+            {SITE.brandFull} · {SITE.city}
           </p>
-          <h1 className="animate-fade-up animate-delay-1 mt-5 max-w-2xl font-heading text-2xl font-semibold leading-snug text-cream sm:text-3xl md:text-4xl">
-            Own a share of jameen and plots — not a high-rise flat.
+          <h1 className="font-hindi animate-fade-up animate-delay-1 mt-4 max-w-4xl text-[1.85rem] font-bold leading-[1.25] text-white sm:text-5xl lg:text-[3.35rem]">
+            {SITE.promiseHi}
           </h1>
-          <p className="animate-fade-up animate-delay-2 mt-4 max-w-lg text-base leading-relaxed text-cream/80 sm:text-lg">
-            Fractional land investing for India. Start with open plots,
-            farmland, and gated layouts — earn proportional upside as the land
-            appreciates.
+          <p className="font-hindi animate-fade-up animate-delay-2 mt-4 max-w-xl text-lg font-medium text-white/88 sm:text-xl">
+            {SITE.promiseSubHi}
           </p>
-          <div className="animate-fade-up animate-delay-3 mt-9 flex flex-wrap gap-3">
-            <Link href="/properties" className="btn-primary !bg-cream !text-ink hover:!bg-sand">
-              Browse plots & land
-            </Link>
-            <Link href="/login" className="btn-ghost">
-              Try demo account
-            </Link>
-          </div>
-        </div>
-      </section>
+          <p className="animate-fade-up animate-delay-2 mt-2 text-sm font-medium text-white/65">
+            {SITE.taglineHi}
+          </p>
 
-      <section className="border-t border-line/80">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
-          <Reveal className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mint">
-              How it works
-            </p>
-            <h2 className="mt-3 font-heading text-3xl font-semibold text-ink sm:text-4xl">
-              Invest like equity. Own like land.
-            </h2>
-          </Reveal>
-          <Stagger className="mt-10 grid gap-6 md:grid-cols-3">
-            {STEPS.map((item) => (
-              <StaggerItem key={item.step}>
-                <div className="surface-panel h-full p-6">
-                  <p className="font-heading text-sm font-semibold text-copper">
-                    {item.step}
-                  </p>
-                  <h3 className="mt-3 font-heading text-xl font-semibold text-ink">
-                    {item.title}
-                  </h3>
-                  <p className="mt-3 text-sm leading-relaxed text-ink/65">
-                    {item.body}
-                  </p>
-                </div>
-              </StaggerItem>
-            ))}
-          </Stagger>
-        </div>
-      </section>
-
-      {featured.length > 0 ? (
-        <section className="border-t border-line/80 bg-sand/40">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
-            <Reveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mint">
-                  Live land inventory
-                </p>
-                <h2 className="mt-3 font-heading text-3xl font-semibold text-ink">
-                  Featured plots & jameen
-                </h2>
-              </div>
+          <div className="animate-fade-up animate-delay-3 mt-8 grid gap-3 sm:grid-cols-3">
+            {ACTIONS.map((action) => (
               <Link
-                href="/properties"
-                className="text-sm font-semibold text-forest transition hover:text-mint"
+                key={action.href}
+                href={action.href}
+                className="group rounded-lg border border-white/20 bg-white/10 p-5 shadow-[0_18px_40px_-28px_rgba(0,0,0,0.55)] backdrop-blur-md transition duration-300 hover:-translate-y-1 hover:border-gold/50 hover:bg-white/16"
               >
-                View all land listings →
+                <p className="text-[11px] font-extrabold tracking-[0.18em] text-gold">
+                  {action.en}
+                </p>
+                <p className="font-hindi mt-2 text-xl font-bold text-white">
+                  {action.hi}
+                </p>
+                <p className="mt-1.5 text-sm font-medium text-white/70">{action.desc}</p>
+                <p className="mt-3 text-sm font-bold text-gold opacity-0 transition group-hover:opacity-100">
+                  Continue →
+                </p>
               </Link>
-            </Reveal>
-            <Stagger className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3" delay={0.08}>
-              {featured.map((property) => (
-                <StaggerItem key={property.id}>
-                  <PropertyCard property={property} />
-                </StaggerItem>
-              ))}
-            </Stagger>
+            ))}
           </div>
-        </section>
-      ) : null}
 
-      <section className="border-t border-line/80">
-        <Reveal className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 px-4 py-16 sm:px-6 md:flex-row md:items-center md:py-20">
-          <div className="max-w-xl">
-            <h2 className="font-heading text-3xl font-semibold text-ink">
-              Ready to build a land portfolio?
+          <div className="animate-fade-up animate-delay-3 mt-8 w-full">
+            <HomeSearchBar />
+          </div>
+        </div>
+      </section>
+
+      <ListingSection
+        title="Featured Properties"
+        subtitle="Handpicked listings from Prayagraj and nearby localities."
+        href="/buy"
+        loading={loading}
+        items={featured}
+        listingType="Featured"
+      />
+
+      <ListingSection
+        title="Recently Added"
+        subtitle="Fresh inventory approved for public discovery."
+        href="/buy"
+        loading={loading}
+        items={recent}
+      />
+
+      <ListingSection
+        title="Resale Plots & Land"
+        subtitle="Open plots and jameen with clear location details."
+        href="/buy/resale-plots"
+        loading={loading}
+        items={land.length ? land : recent.slice(0, 3)}
+      />
+
+      <ListingSection
+        title="Residential Houses & Flats"
+        subtitle="Ready homes for families looking to buy."
+        href="/buy"
+        loading={loading}
+        items={residential.length ? residential : recent.slice(0, 3)}
+      />
+
+      <ListingSection
+        title="Commercial Properties"
+        subtitle="Shops, offices and business spaces."
+        href="/buy"
+        loading={loading}
+        items={commercial.length ? commercial : recent.slice(0, 3)}
+      />
+
+      <section className="border-y border-line bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <p className="section-eyebrow">Services</p>
+              <h2 className="section-title">Complete real estate services</h2>
+              <p className="section-sub">
+                More than listings — construction, legal, management and security.
+              </p>
+            </div>
+            <Link href="/associates" className="btn-primary !py-2.5 !text-sm">
+              Become an Associate
+            </Link>
+          </div>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {SERVICES.map((s) => (
+              <Link
+                key={s.href}
+                href={s.href}
+                className="surface-panel group p-5 hover:-translate-y-1"
+              >
+                <h3 className="font-heading text-lg font-extrabold text-ink group-hover:text-primary">
+                  {s.title}
+                </h3>
+                <p className="font-hindi mt-2 text-sm font-medium leading-relaxed text-muted">
+                  {s.body}
+                </p>
+                <p className="mt-4 text-sm font-bold text-primary">Explore →</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <p className="section-eyebrow">Trust</p>
+        <h2 className="section-title">Why choose JWB?</h2>
+        <p className="font-hindi section-sub">{SITE.taglineHi}</p>
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {WHY.map((item) => (
+            <div
+              key={item}
+              className="surface-panel flex gap-3 p-4 text-sm font-medium leading-relaxed text-ink/80 hover:-translate-y-0.5"
+            >
+              <span className="mt-0.5 text-gold">★</span>
+              {item}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="border-y border-line bg-secondary text-white">
+        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-14 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div>
+            <h2 className="font-heading text-2xl font-extrabold sm:text-3xl">
+              Ready to talk property?
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-ink/65 sm:text-base">
-              Sign in with the demo investor account or create your own — then
-              browse plots, invest fractionally, request listings, and sell.
+            <p className="mt-2 text-white/70">
+              Call or WhatsApp — straight answers, local expertise.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link href="/login" className="btn-primary">
-              Sign in to invest
-            </Link>
-            <Link
-              href="/properties"
-              className="rounded-xl border border-line bg-white/70 px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-forest hover:text-forest"
-            >
-              Explore plots
-            </Link>
+            <a href={`tel:${SITE.phone}`} className="btn-gold">
+              Call {SITE.phoneDisplay}
+            </a>
+            <a href={SITE.whatsappUrl} target="_blank" rel="noreferrer" className="btn-ghost">
+              WhatsApp
+            </a>
+            {user ? (
+              <Link href="/dashboard" className="btn-ghost">
+                Open dashboard
+              </Link>
+            ) : (
+              <Link href="/register" className="btn-ghost">
+                Create account
+              </Link>
+            )}
           </div>
-        </Reveal>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+        <h2 className="font-heading text-2xl font-extrabold text-ink">FAQ</h2>
+        <div className="mt-6 space-y-3">
+          {FAQS.map((faq) => (
+            <details key={faq.q} className="surface-panel group p-4">
+              <summary className="cursor-pointer list-none font-semibold text-ink">
+                {faq.q}
+              </summary>
+              <p className="mt-3 text-sm leading-relaxed text-muted">{faq.a}</p>
+            </details>
+          ))}
+        </div>
       </section>
     </>
+  );
+}
+
+function ListingSection({
+  title,
+  subtitle,
+  href,
+  loading,
+  items,
+  listingType = "Buy",
+}: {
+  title: string;
+  subtitle: string;
+  href: string;
+  loading: boolean;
+  items: Property[];
+  listingType?: "Buy" | "Rent" | "Featured";
+}) {
+  return (
+    <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+      <div className="mb-7 flex items-end justify-between gap-4">
+        <div>
+          <p className="section-eyebrow">Listings</p>
+          <h2 className="section-title">{title}</h2>
+          <p className="section-sub">{subtitle}</p>
+        </div>
+        <Link
+          href={href}
+          className="shrink-0 rounded-md border border-line bg-white px-3.5 py-2 text-sm font-bold text-primary transition hover:border-primary/30 hover:bg-sand"
+        >
+          View all →
+        </Link>
+      </div>
+      {loading ? (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="skeleton h-72" />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="surface-panel px-6 py-12 text-center">
+          <p className="font-semibold text-ink">No listings in this section yet</p>
+          <p className="mt-2 text-sm text-muted">
+            Check back soon, or browse all available properties.
+          </p>
+          <Link href="/buy" className="btn-primary mt-5 inline-flex">
+            Browse Buy
+          </Link>
+        </div>
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((p) => (
+            <PropertyCard key={p.id} property={p} listingType={listingType} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

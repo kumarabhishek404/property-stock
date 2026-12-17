@@ -43,7 +43,7 @@ export default function ImageSlider({
   }, [slides.join("|")]);
 
   return (
-    <div className="relative mb-8 aspect-[21/9] overflow-hidden rounded-2xl bg-sand sm:aspect-[2.4/1]">
+    <div className="relative mb-8 aspect-[21/9] overflow-hidden rounded-lg bg-sand sm:aspect-[2.4/1]">
       {slides.map((src, i) => (
         <div
           key={`${src}-${i}`}
@@ -86,7 +86,7 @@ export default function ImageSlider({
             type="button"
             aria-label="Previous image"
             onClick={() => go(-1)}
-            className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-ink/45 px-3 py-2 text-cream backdrop-blur-sm transition hover:bg-ink/70"
+            className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-md bg-ink/45 px-3 py-2 text-cream backdrop-blur-sm transition hover:bg-ink/70"
           >
             ‹
           </button>
@@ -94,7 +94,7 @@ export default function ImageSlider({
             type="button"
             aria-label="Next image"
             onClick={() => go(1)}
-            className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-ink/45 px-3 py-2 text-cream backdrop-blur-sm transition hover:bg-ink/70"
+            className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-md bg-ink/45 px-3 py-2 text-cream backdrop-blur-sm transition hover:bg-ink/70"
           >
             ›
           </button>
@@ -106,14 +106,14 @@ export default function ImageSlider({
                 type="button"
                 aria-label={`Go to image ${i + 1}`}
                 onClick={() => setIndex(i)}
-                className={`h-2 rounded-full transition-all ${
+                className={`h-2 rounded-md transition-all ${
                   i === index ? "w-5 bg-cream" : "w-2 bg-cream/45 hover:bg-cream/70"
                 }`}
               />
             ))}
           </div>
 
-          <p className="absolute right-4 top-4 rounded-full bg-ink/50 px-2.5 py-1 text-xs font-medium text-cream backdrop-blur-sm">
+          <p className="absolute right-4 top-4 rounded-md bg-ink/50 px-2.5 py-1 text-xs font-medium text-cream backdrop-blur-sm">
             {index + 1} / {slides.length}
           </p>
         </>

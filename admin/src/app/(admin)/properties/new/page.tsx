@@ -55,7 +55,7 @@ export default function NewPropertyPage() {
         </Link>
       </div>
 
-      <div className="rounded-2xl border border-line bg-white/75 p-6 sm:p-8">
+      <div className="rounded-lg border border-line bg-white/75 p-6 sm:p-8">
         <PropertyForm
           mode="create"
           submitting={submitting}

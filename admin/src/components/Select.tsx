@@ -8,10 +8,13 @@ import {
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
 
 export type SelectOption = {
   value: string;
@@ -25,6 +28,7 @@ type SelectProps = {
   className?: string;
   placeholder?: string;
   disabled?: boolean;
+  name?: string;
   "aria-label"?: string;
 };
 
@@ -37,11 +41,15 @@ export function Select({
   className = "",
   placeholder = "Select…",
   disabled = false,
+  name,
   "aria-label": ariaLabel,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
+  const [mounted, setMounted] = useState(false);
+  const [panelStyle, setPanelStyle] = useState<CSSProperties>({});
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
   const reduce = useReducedMotion();
   const listId = useId();
@@ -50,12 +58,54 @@ export function Select({
   const display = selected?.label ?? placeholder;
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return;
+
+    const updatePosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const gap = 6;
+      const maxHeight = 240;
+      const spaceBelow = window.innerHeight - rect.bottom - gap;
+      const spaceAbove = rect.top - gap;
+      const openUp = spaceBelow < Math.min(maxHeight, 160) && spaceAbove > spaceBelow;
+      const height = Math.min(maxHeight, openUp ? spaceAbove : spaceBelow);
+
+      setPanelStyle({
+        position: "fixed",
+        left: rect.left,
+        width: Math.max(rect.width, 160),
+        maxHeight: height,
+        top: openUp ? undefined : rect.bottom + gap,
+        bottom: openUp ? window.innerHeight - rect.top + gap : undefined,
+        zIndex: 80,
+      });
+    };
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
     if (!open) return;
 
     const onPointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+      const target = event.target as Node;
+      if (
+        rootRef.current?.contains(target) ||
+        listRef.current?.contains(target)
+      ) {
+        return;
       }
+      setOpen(false);
     };
 
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -97,35 +147,16 @@ export function Select({
 
   function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (disabled) return;
-
     if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       setOpen(true);
-      return;
-    }
-
-    if (!open) return;
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setHighlight((prev) => Math.max(0, (prev < 0 ? 0 : prev) - 1));
-    }
-
-    if (event.key === "Home") {
-      event.preventDefault();
-      setHighlight(0);
-    }
-
-    if (event.key === "End") {
-      event.preventDefault();
-      setHighlight(options.length - 1);
     }
   }
 
   function onListKeyDown(event: KeyboardEvent<HTMLUListElement>) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setHighlight((prev) => Math.min(options.length - 1, prev + 1));
+      setHighlight((prev) => Math.min(options.length - 1, Math.max(0, prev) + 1));
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
@@ -141,12 +172,85 @@ export function Select({
     }
   }
 
+  const panel = (
+    <AnimatePresence>
+      {open ? (
+        <motion.ul
+          id={listId}
+          ref={listRef}
+          role="listbox"
+          tabIndex={-1}
+          aria-activedescendant={
+            highlight >= 0 ? `${listId}-opt-${highlight}` : undefined
+          }
+          onKeyDown={onListKeyDown}
+          initial={reduce ? false : { opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduce ? undefined : { opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease }}
+          style={panelStyle}
+          className="overflow-auto rounded-md border border-line bg-white p-1 shadow-[0_16px_40px_-20px_rgba(11,53,36,0.45)]"
+        >
+          {options.map((option, index) => {
+            const active = option.value === value;
+            const focused = index === highlight;
+            return (
+              <li key={`${option.value}-${index}`} role="presentation">
+                <button
+                  type="button"
+                  id={`${listId}-opt-${index}`}
+                  role="option"
+                  aria-selected={active}
+                  onMouseEnter={() => setHighlight(index)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    commit(option.value);
+                  }}
+                  className={`flex w-full items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium leading-snug transition ${
+                    active
+                      ? "bg-primary text-[#f7f8f2]"
+                      : focused
+                        ? "bg-sand text-ink"
+                        : "text-ink hover:bg-sand"
+                  }`}
+                >
+                  <span className="truncate">{option.label}</span>
+                  {active ? (
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 14 14"
+                      fill="none"
+                      aria-hidden
+                    >
+                      <path
+                        d="M3 7.2L5.8 10L11 3.8"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  ) : null}
+                </button>
+              </li>
+            );
+          })}
+        </motion.ul>
+      ) : null}
+    </AnimatePresence>
+  );
+
   return (
     <div
       ref={rootRef}
-      className={`relative ${open ? "z-30" : "z-0"} ${className}`}
+      className={`relative ${open ? "z-40" : "z-0"} ${className}`}
     >
+      {name ? <input type="hidden" name={name} value={value} /> : null}
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         aria-haspopup="listbox"
@@ -155,18 +259,18 @@ export function Select({
         aria-label={ariaLabel}
         onClick={() => !disabled && setOpen((prev) => !prev)}
         onKeyDown={onTriggerKeyDown}
-        className={`field flex w-full cursor-pointer items-center justify-between gap-3 text-left ${
+        className={`field flex w-full cursor-pointer items-center justify-between gap-3 !pr-3 text-left ${
           open
-            ? "border-mint shadow-[0_0_0_4px_color-mix(in_srgb,var(--mint)_18%,transparent)]"
+            ? "border-primary shadow-[0_0_0_4px_color-mix(in_srgb,var(--primary)_14%,transparent)]"
             : ""
         } ${!selected ? "text-ink/45" : ""}`}
       >
-        <span className="truncate">{display}</span>
+        <span className="min-w-0 flex-1 truncate leading-snug">{display}</span>
         <motion.span
           aria-hidden
           animate={{ rotate: open ? 180 : 0 }}
           transition={{ duration: reduce ? 0 : 0.22, ease }}
-          className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-forest"
+          className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-muted"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path
@@ -180,71 +284,9 @@ export function Select({
         </motion.span>
       </button>
 
-      <AnimatePresence>
-        {open ? (
-          <motion.ul
-            id={listId}
-            ref={listRef}
-            role="listbox"
-            tabIndex={-1}
-            aria-activedescendant={
-              highlight >= 0 ? `${listId}-opt-${highlight}` : undefined
-            }
-            onKeyDown={onListKeyDown}
-            initial={reduce ? false : { opacity: 0, y: -8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? undefined : { opacity: 0, y: -6, scale: 0.98 }}
-            transition={{ duration: 0.2, ease }}
-            className="absolute left-0 right-0 top-[calc(100%+0.4rem)] z-50 max-h-60 overflow-auto rounded-xl border border-line bg-white p-1.5 shadow-[0_18px_40px_-24px_rgba(11,46,43,0.45)]"
-          >
-            {options.map((option, index) => {
-              const active = option.value === value;
-              const focused = index === highlight;
-              return (
-                <li key={option.value} role="presentation">
-                  <button
-                    type="button"
-                    id={`${listId}-opt-${index}`}
-                    role="option"
-                    aria-selected={active}
-                    onMouseEnter={() => setHighlight(index)}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      commit(option.value);
-                    }}
-                    className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${
-                      focused || active
-                        ? "bg-forest text-cream"
-                        : "text-ink hover:bg-sand/80"
-                    }`}
-                  >
-                    <span className="truncate">{option.label}</span>
-                    {active ? (
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 14 14"
-                        fill="none"
-                        aria-hidden
-                      >
-                        <path
-                          d="M3 7.2L5.8 10L11 3.8"
-                          stroke="currentColor"
-                          strokeWidth="1.7"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
-          </motion.ul>
-        ) : null}
-      </AnimatePresence>
+      {mounted ? createPortal(panel, document.body) : null}
     </div>
   );
 }
+
+export default Select;

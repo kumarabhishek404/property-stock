@@ -266,7 +266,7 @@ export default function RequestListingPage() {
         </label>
 
         {error ? (
-          <p className="rounded-xl border border-copper/40 bg-copper/10 px-3 py-2 text-sm">
+          <p className="rounded-md border border-copper/40 bg-copper/10 px-3 py-2 text-sm">
             {error}
           </p>
         ) : null}

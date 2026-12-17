@@ -41,10 +41,10 @@ export default function RegisterPage() {
   return (
     <FadeIn className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-4 py-12 sm:px-6">
       <h1 className="font-heading text-3xl font-semibold text-ink">
-        Create account
+        Register with JWB
       </h1>
       <p className="mt-2 text-sm text-ink/65">
-        Start browsing plots and jameen — build a fractional land portfolio.
+        Create your account to list property, send enquiries and track services.
       </p>
 
       <form onSubmit={onSubmit} className="mt-8 space-y-4">

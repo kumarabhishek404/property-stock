@@ -96,7 +96,7 @@ export default function ListingRequestsPage() {
       </Reveal>
 
       {message ? (
-        <p className="rounded-xl border border-line bg-sand/60 px-4 py-3 text-sm text-ink">
+        <p className="rounded-md border border-line bg-sand/60 px-4 py-3 text-sm text-ink">
           {message}
         </p>
       ) : null}
@@ -141,7 +141,7 @@ export default function ListingRequestsPage() {
           <Stagger className="space-y-4">
             {others.map((request) => (
               <StaggerItem key={request.id}>
-                <article className="rounded-2xl border border-line bg-white/80 p-5 transition hover:border-mint/35">
+                <article className="rounded-lg border border-line bg-white/80 p-5 transition hover:border-mint/35">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/45">
@@ -194,7 +194,7 @@ function RequestCard({
   onReject: () => void;
 }) {
   return (
-    <article className="rounded-2xl border border-line bg-white/80 p-5 shadow-[0_16px_40px_-34px_rgba(11,46,43,0.45)]">
+    <article className="rounded-lg border border-line bg-white/80 p-5 shadow-[0_16px_40px_-34px_rgba(11,46,43,0.45)]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-display text-xl font-semibold text-ink">
@@ -205,7 +205,7 @@ function RequestCard({
             {request.requestedBy?.email}
           </p>
         </div>
-        <p className="rounded-full bg-sand px-3 py-1 text-xs font-semibold uppercase tracking-wide text-ink/70">
+        <p className="rounded-md bg-sand px-3 py-1 text-xs font-semibold uppercase tracking-wide text-ink/70">
           Pending
         </p>
       </div>
@@ -257,7 +257,7 @@ function RequestCard({
           type="button"
           disabled={busy}
           onClick={onApprove}
-          className="rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-cream transition hover:bg-ink disabled:opacity-60"
+          className="rounded-md bg-forest px-4 py-2.5 text-sm font-semibold text-cream transition hover:bg-ink disabled:opacity-60"
         >
           {busy ? "Working…" : "Approve & list"}
         </button>
@@ -265,7 +265,7 @@ function RequestCard({
           type="button"
           disabled={busy}
           onClick={onReject}
-          className="rounded-xl border border-copper px-4 py-2.5 text-sm font-semibold text-copper transition hover:bg-copper hover:text-cream disabled:opacity-60"
+          className="rounded-md border border-copper px-4 py-2.5 text-sm font-semibold text-copper transition hover:bg-copper hover:text-cream disabled:opacity-60"
         >
           Reject
         </button>

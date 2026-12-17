@@ -1,5 +1,5 @@
 const API_ORIGIN =
-  process.env.API_ORIGIN || "http://54.153.241.235:3001";
+  process.env.API_ORIGIN || "http://127.0.0.1:3001";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

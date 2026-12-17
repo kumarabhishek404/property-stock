@@ -1,36 +1,66 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { deleteProperty, getAdminProperties } from "@/lib/api";
+import { useSearchParams } from "next/navigation";
+import { deleteProperty, getAdminProperties, updateProperty } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import {
-  formatCurrency,
-  formatPercent,
-  titleCase,
-} from "@/lib/format";
+import { formatCurrency, titleCase } from "@/lib/format";
 import type { Property, PropertyStatus } from "@/lib/types";
 import { Select } from "@/components/Select";
-import { StatusBadge } from "@/components/StatusBadge";
-import { Reveal } from "@/components/motion/Motion";
-import { ErrorState, LoadingState } from "@/components/ui";
+import { ErrorState, LoadingState, Pagination } from "@/components/ui";
 
-export default function PropertiesPage() {
+const PAGE_SIZE = 8;
+
+const TYPE_OPTIONS = [
+  { value: "", label: "All types" },
+  { value: "land", label: "Land / Plot" },
+  { value: "residential", label: "Residential" },
+  { value: "commercial", label: "Commercial" },
+  { value: "industrial", label: "Industrial" },
+];
+
+const LISTING_OPTIONS = [
+  { value: "", label: "Buy / Sell / Rent" },
+  { value: "buy", label: "Buy" },
+  { value: "sell", label: "Sell" },
+  { value: "rent", label: "Rent" },
+];
+
+const TABS = [
+  { key: "all", label: "All" },
+  { key: "listed", label: "Active" },
+  { key: "draft", label: "Draft / Pending" },
+  { key: "sold", label: "Sold" },
+  { key: "archived", label: "Archived" },
+  { key: "featured", label: "Featured" },
+] as const;
+
+function PropertiesContent() {
   const { token } = useAuth();
+  const searchParams = useSearchParams();
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | PropertyStatus>("all");
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [query, setQuery] = useState(searchParams.get("q") || "");
+  const [tab, setTab] = useState<string>(
+    searchParams.get("featured") === "1"
+      ? "featured"
+      : searchParams.get("status") || "all",
+  );
+  const [typeFilter, setTypeFilter] = useState("");
+  const [listingType, setListingType] = useState(
+    searchParams.get("listingType") || "",
+  );
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   const load = async () => {
     if (!token) return;
     setLoading(true);
     setError(null);
     try {
-      const data = await getAdminProperties(token);
-      setProperties(data);
+      setProperties(await getAdminProperties(token));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load properties");
     } finally {
@@ -46,157 +76,265 @@ export default function PropertiesPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return properties.filter((p) => {
-      const matchesStatus =
-        statusFilter === "all" ? true : p.status === statusFilter;
-      const matchesQuery =
-        !q ||
+      if (tab === "featured" && !p.featured) return false;
+      if (tab !== "all" && tab !== "featured" && p.status !== tab) return false;
+      if (typeFilter && p.type !== typeFilter) return false;
+      if (listingType && (p.listingType || "buy") !== listingType) return false;
+      if (!q) return true;
+      return (
         p.title.toLowerCase().includes(q) ||
         p.city.toLowerCase().includes(q) ||
-        p.type.toLowerCase().includes(q);
-      return matchesStatus && matchesQuery;
+        p.id.toLowerCase().includes(q) ||
+        (p.listedBy?.name || "").toLowerCase().includes(q) ||
+        (p.listedBy?.phone || "").includes(q)
+      );
     });
-  }, [properties, query, statusFilter]);
+  }, [properties, query, tab, typeFilter, listingType]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, tab, typeFilter, listingType]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paged = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, currentPage]);
+
+  const setStatus = async (property: Property, status: PropertyStatus) => {
+    if (!token) return;
+    setBusyId(property.id);
+    try {
+      const updated = await updateProperty(property.id, { status }, token);
+      setProperties((prev) =>
+        prev.map((p) => (p.id === property.id ? { ...p, ...updated } : p)),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Status update failed");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const toggleFeatured = async (property: Property) => {
+    if (!token) return;
+    setBusyId(property.id);
+    try {
+      const updated = await updateProperty(
+        property.id,
+        { featured: !property.featured },
+        token,
+      );
+      setProperties((prev) =>
+        prev.map((p) => (p.id === property.id ? { ...p, ...updated } : p)),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Feature toggle failed");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleDelete = async (property: Property) => {
     if (!token) return;
-    const ok = window.confirm(
-      `Delete “${property.title}”? This cannot be undone.`,
-    );
-    if (!ok) return;
-
-    setDeletingId(property.id);
+    if (!window.confirm(`Delete “${property.title}”?`)) return;
+    setBusyId(property.id);
     try {
       await deleteProperty(property.id, token);
       setProperties((prev) => prev.filter((p) => p.id !== property.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Delete failed");
     } finally {
-      setDeletingId(null);
+      setBusyId(null);
     }
   };
 
   if (loading) return <LoadingState label="Loading properties…" />;
-  if (error && properties.length === 0) return <ErrorState message={error} />;
 
   return (
     <div className="space-y-6">
-      <Reveal className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-ink">
-            Properties
+          <h1 className="font-display text-3xl font-extrabold text-ink">
+            Property management
           </h1>
-          <p className="mt-1 text-sm text-ink/55">
-            Manage listings across draft, live, and closed states
+          <p className="mt-1 text-sm text-muted">
+            Approve, publish, feature and control listing visibility.
           </p>
         </div>
-        <Link
-          href="/properties/new"
-          className="rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-cream transition hover:bg-ink"
-        >
+        <Link href="/properties/new" className="btn-primary">
           New property
         </Link>
-      </Reveal>
+      </div>
 
       {error ? <ErrorState message={error} /> : null}
 
-      <Reveal className="flex flex-wrap gap-3" delay={0.05}>
+      <div className="flex flex-wrap gap-2">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
+              tab === t.key
+                ? "bg-primary text-[#f7f8f2]"
+                : "border border-line bg-white text-ink"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <input
+          className="field"
+          placeholder="Search ID, title, city, owner…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search title, city, type…"
-          className="field max-w-sm"
         />
         <Select
-          aria-label="Filter by status"
-          className="max-w-[200px]"
-          value={statusFilter}
-          onChange={(next) =>
-            setStatusFilter(next as "all" | PropertyStatus)
-          }
-          options={[
-            { value: "all", label: "All statuses" },
-            { value: "draft", label: titleCase("draft") },
-            { value: "listed", label: titleCase("listed") },
-            { value: "fully_funded", label: titleCase("fully_funded") },
-            { value: "sold", label: titleCase("sold") },
-            { value: "archived", label: titleCase("archived") },
-          ]}
+          aria-label="Filter by type"
+          value={typeFilter}
+          onChange={setTypeFilter}
+          options={TYPE_OPTIONS}
         />
-      </Reveal>
+        <Select
+          aria-label="Filter by listing type"
+          value={listingType}
+          onChange={setListingType}
+          options={LISTING_OPTIONS}
+        />
+        <p className="flex items-center text-sm text-muted">
+          Showing {filtered.length} of {properties.length}
+        </p>
+      </div>
 
-      <Reveal delay={0.08}>
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white/70">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-line bg-sand/60 text-xs uppercase tracking-wide text-ink/50">
-            <tr>
-              <th className="px-4 py-3 font-medium">Property</th>
-              <th className="px-4 py-3 font-medium">Type</th>
-              <th className="px-4 py-3 font-medium">Location</th>
-              <th className="px-4 py-3 font-medium">Value</th>
-              <th className="px-4 py-3 font-medium">Return</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.length === 0 ? (
+      <div className="card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="border-b border-line bg-sand/50 text-xs uppercase tracking-wide text-muted">
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-ink/45">
-                  No properties match your filters.
-                </td>
+                <th className="px-4 py-3">Property</th>
+                <th className="px-4 py-3">Owner</th>
+                <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">City</th>
+                <th className="px-4 py-3">Price</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Actions</th>
               </tr>
-            ) : (
-              filtered.map((property) => (
-                <tr
-                  key={property.id}
-                  className="border-b border-line/70 transition hover:bg-sand/35 last:border-0"
-                >
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-ink">{property.title}</p>
-                    <p className="text-xs text-ink/45">
-                      Min {formatCurrency(property.minInvestment)}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3 capitalize text-ink/65">
-                    {property.type}
-                  </td>
-                  <td className="px-4 py-3 text-ink/65">
-                    {property.city}, {property.state}
-                  </td>
-                  <td className="px-4 py-3 text-ink/65">
-                    {formatCurrency(property.totalValue)}
-                  </td>
-                  <td className="px-4 py-3 text-ink/65">
-                    {formatPercent(property.expectedReturnPercent)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={property.status} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      <Link
-                        href={`/properties/${property.id}/edit`}
-                        className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink transition hover:border-mint hover:text-mint"
-                      >
-                        Edit
-                      </Link>
-                      <button
-                        type="button"
-                        disabled={deletingId === property.id}
-                        onClick={() => handleDelete(property)}
-                        className="rounded-lg border border-copper/30 px-2.5 py-1.5 text-xs font-medium text-copper transition hover:bg-copper/10 disabled:opacity-50"
-                      >
-                        {deletingId === property.id ? "…" : "Delete"}
-                      </button>
-                    </div>
+            </thead>
+            <tbody>
+              {paged.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-muted">
+                    No properties match these filters.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                paged.map((p) => (
+                  <tr key={p.id} className="border-b border-line/70 last:border-0">
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/properties/${p.id}/edit`}
+                        className="font-semibold hover:text-primary"
+                      >
+                        {p.title}
+                      </Link>
+                      <p className="text-xs text-muted">{p.id.slice(0, 8)}…</p>
+                      {p.featured ? (
+                        <span className="badge mt-1 bg-gold/20 text-[#8a6a10]">
+                          Featured
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3 text-muted">
+                      {p.listedBy?.name || "—"}
+                      {p.listedBy?.phone ? (
+                        <p className="text-xs">{p.listedBy.phone}</p>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3">
+                      {titleCase(p.type)}
+                      <p className="text-xs text-muted">
+                        {titleCase(p.listingType || "buy")}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3">{p.city}</td>
+                    <td className="px-4 py-3">{formatCurrency(p.totalValue)}</td>
+                    <td className="px-4 py-3">
+                      <span className="badge bg-primary/10 text-primary">
+                        {titleCase(p.status)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="table-actions">
+                        {p.status === "draft" ? (
+                          <button
+                            type="button"
+                            disabled={busyId === p.id}
+                            className="table-action table-action-success"
+                            onClick={() => void setStatus(p, "listed")}
+                          >
+                            Publish
+                          </button>
+                        ) : null}
+                        {p.status === "listed" ? (
+                          <button
+                            type="button"
+                            disabled={busyId === p.id}
+                            className="table-action table-action-warning"
+                            onClick={() => void setStatus(p, "draft")}
+                          >
+                            Unpublish
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          disabled={busyId === p.id}
+                          className="table-action table-action-primary"
+                          onClick={() => void toggleFeatured(p)}
+                        >
+                          {p.featured ? "Unfeature" : "Feature"}
+                        </button>
+                        <Link
+                          href={`/properties/${p.id}/edit`}
+                          className="table-action table-action-neutral"
+                        >
+                          Edit
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={busyId === p.id}
+                          className="table-action table-action-danger"
+                          onClick={() => void handleDelete(p)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-      </Reveal>
+        <Pagination
+          page={currentPage}
+          pageSize={PAGE_SIZE}
+          total={filtered.length}
+          onPageChange={setPage}
+        />
+      </div>
     </div>
+  );
+}
+
+export default function PropertiesPage() {
+  return (
+    <Suspense fallback={<LoadingState label="Loading properties…" />}>
+      <PropertiesContent />
+    </Suspense>
   );
 }

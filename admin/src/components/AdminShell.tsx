@@ -1,167 +1,263 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { NAV_GROUPS } from "@/lib/nav";
+import { NavIcon } from "@/components/NavIcon";
 
-const NAV = [
-  { href: "/", label: "Dashboard", icon: DashboardIcon },
-  { href: "/properties", label: "Properties", icon: BuildingIcon },
-  { href: "/listing-requests", label: "Listing requests", icon: RequestIcon },
-  { href: "/users", label: "Users", icon: UsersIcon },
-];
-
-function isActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+function isActive(pathname: string, href: string, search: string) {
+  const [pathOnly, query = ""] = href.split("?");
+  if (pathOnly === "/") return pathname === "/" && !search;
+  if (!(pathname === pathOnly || pathname.startsWith(`${pathOnly}/`))) {
+    return false;
+  }
+  if (query) {
+    const want = new URLSearchParams(query);
+    const have = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+    for (const [key, value] of want.entries()) {
+      if (have.get(key) !== value) return false;
+    }
+    return true;
+  }
+  if (pathOnly === "/properties") {
+    const have = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+    return !have.has("featured") && !have.has("listingType") && !have.has("status");
+  }
+  return true;
 }
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+function AdminShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const search = searchParams.toString() ? `?${searchParams.toString()}` : "";
   const router = useRouter();
   const { user, logout } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [query, setQuery] = useState("");
 
   const handleLogout = () => {
     logout();
     router.replace("/login");
   };
 
-  return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
-      <aside className="relative overflow-hidden bg-ink text-cream lg:sticky lg:top-0 lg:h-screen">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-40"
-          style={{
-            background:
-              "radial-gradient(circle at 20% 10%, rgba(31,138,122,0.45), transparent 45%), radial-gradient(circle at 90% 80%, rgba(196,132,74,0.25), transparent 40%)",
-          }}
-        />
-        <div className="relative flex h-full flex-col px-5 py-6">
-          <Link href="/" className="mb-10 block px-2">
-            <p className="font-display text-2xl font-bold tracking-tight text-cream">
-              PropertyStock
-            </p>
-            <p className="mt-1 text-xs uppercase tracking-[0.18em] text-cream/50">
-              Admin Panel
-            </p>
-          </Link>
+  const onSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (!q) return;
+    if (/^\d{10}$/.test(q)) {
+      router.push(`/users?q=${encodeURIComponent(q)}`);
+      return;
+    }
+    router.push(`/properties?q=${encodeURIComponent(q)}`);
+  };
 
-          <nav className="flex flex-1 flex-col gap-1">
-            {NAV.map((item) => {
-              const active = isActive(pathname, item.href);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
-                    active
-                      ? "bg-cream/12 text-cream shadow-[inset_0_0_0_1px_rgba(250,247,242,0.12)]"
-                      : "text-cream/65 hover:bg-cream/8 hover:text-cream"
-                  }`}
-                >
-                  <Icon className={active ? "text-mint" : "text-cream/45 group-hover:text-cream/70"} />
-                  {item.label}
-                </Link>
-              );
-            })}
-            <Link
-              href="/properties/new"
-              className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-mint px-3 py-2.5 text-sm font-semibold text-cream transition hover:bg-mint/90"
-            >
-              <PlusIcon />
-              New property
-            </Link>
-          </nav>
+  const initial = (user?.name || "A").slice(0, 1).toUpperCase();
 
-          <div className="mt-8 border-t border-cream/10 pt-5">
-            <div className="mb-3 px-2">
-              <p className="truncate text-sm font-medium text-cream">
-                {user?.name}
+  const Sidebar = (
+    <aside
+      className={`relative flex h-full flex-col bg-[linear-gradient(180deg,#0b3524_0%,#08301f_55%,#06281a_100%)] text-[#f7f8f2] transition-all duration-300 ${
+        collapsed ? "w-[76px]" : "w-[288px]"
+      }`}
+    >
+      <div
+        className={`flex shrink-0 items-center gap-2 border-b border-white/10 py-4 ${
+          collapsed ? "flex-col px-2" : "justify-between px-4"
+        }`}
+      >
+        <Link
+          href="/"
+          className={`flex min-w-0 items-center gap-2.5 ${collapsed ? "justify-center" : ""}`}
+          title="JWB Admin"
+        >
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-[#0a5c32] to-primary text-[11px] font-extrabold text-[#f7f8f2] shadow-lg shadow-black/20">
+            JWB
+          </span>
+          {!collapsed ? (
+            <span className="min-w-0">
+              <span className="block truncate text-[0.95rem] font-extrabold tracking-tight">
+                Admin Portal
+              </span>
+              <span className="mt-0.5 block truncate text-[10px] font-medium text-white/50">
+                Jameen Wale Bhaiya
+              </span>
+            </span>
+          ) : null}
+        </Link>
+        <button
+          type="button"
+          className="hidden rounded-lg p-1.5 text-white/55 hover:bg-white/10 hover:text-[#f7f8f2] lg:inline-flex"
+          onClick={() => setCollapsed((v) => !v)}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand" : "Collapse"}
+        >
+          <NavIcon name="panel" className="h-4 w-4" />
+        </button>
+      </div>
+
+      <nav className="min-h-0 flex-1 overflow-y-auto px-2.5 py-3">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.title} className="mb-4">
+            {!collapsed ? (
+              <p className="mb-2 px-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/35">
+                {group.title}
               </p>
-              <p className="truncate text-xs text-cream/45">{user?.email}</p>
+            ) : (
+              <div className="mx-auto mb-2 h-px w-6 bg-white/10" aria-hidden />
+            )}
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const active = isActive(pathname, item.href, search);
+                return (
+                  <Link
+                    key={`${group.title}-${item.href}`}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`admin-nav-item ${
+                      active ? "admin-nav-item-active" : ""
+                    } ${collapsed ? "admin-nav-item-collapsed" : ""}`}
+                  >
+                    <span
+                      className={`inline-flex shrink-0 items-center justify-center ${
+                        active ? "text-[#f7f8f2]" : "text-white/70"
+                      }`}
+                    >
+                      <NavIcon name={item.icon} className="h-[1.05rem] w-[1.05rem]" />
+                    </span>
+                    {!collapsed ? (
+                      <span className="min-w-0 truncate">{item.label}</span>
+                    ) : null}
+                  </Link>
+                );
+              })}
             </div>
+          </div>
+        ))}
+      </nav>
+
+      <div
+        className={`shrink-0 border-t border-white/10 ${
+          collapsed ? "space-y-2 px-2 py-3" : "space-y-2 p-3"
+        }`}
+      >
+        {!collapsed ? (
+          <div className="mb-1 px-1">
+            <p className="truncate text-sm font-medium text-[#f7f8f2]">{user?.name}</p>
+            <p className="truncate text-xs text-white/45">{user?.email}</p>
+          </div>
+        ) : (
+          <div
+            className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-xs font-extrabold text-[#f7f8f2]"
+            title={user?.name || "Admin"}
+          >
+            {initial}
+          </div>
+        )}
+        <Link
+          href="/properties/new"
+          onClick={() => setMobileOpen(false)}
+          title="Add Property"
+          aria-label="Add Property"
+          className={`flex items-center justify-center gap-2 rounded-md bg-gold font-bold text-secondary transition hover:brightness-105 ${
+            collapsed ? "h-10 w-full" : "px-3 py-2.5 text-sm"
+          }`}
+        >
+          <NavIcon name="plus" className="h-4 w-4" />
+          {!collapsed ? <span>Add Property</span> : null}
+        </Link>
+        <button
+          type="button"
+          onClick={handleLogout}
+          title="Sign out"
+          aria-label="Sign out"
+          className={`flex w-full items-center gap-2 rounded-md text-sm text-white/65 transition hover:bg-white/8 hover:text-[#f7f8f2] ${
+            collapsed ? "h-10 justify-center" : "px-3 py-2 text-left"
+          }`}
+        >
+          <NavIcon name="logout" className="h-4 w-4" />
+          {!collapsed ? <span>Sign out</span> : null}
+        </button>
+      </div>
+    </aside>
+  );
+
+  return (
+    <div className="min-h-screen lg:flex">
+      <div className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:shrink-0">
+        {Sidebar}
+      </div>
+
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/40"
+            aria-label="Close menu"
+            onClick={() => setMobileOpen(false)}
+          />
+          <div className="relative z-10 h-full shadow-2xl">{Sidebar}</div>
+        </div>
+      ) : null}
+
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-20 border-b border-line/90 bg-white/90 px-4 py-3 shadow-[0_12px_36px_-28px_rgba(11,53,36,0.5)] backdrop-blur-xl sm:px-6">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={handleLogout}
-              className="w-full rounded-xl px-3 py-2 text-left text-sm text-cream/60 transition hover:bg-cream/8 hover:text-cream"
+              className="rounded-md border border-line bg-white px-3 py-2 text-sm font-bold lg:hidden"
+              onClick={() => setMobileOpen(true)}
             >
-              Sign out
+              Menu
             </button>
-          </div>
-        </div>
-      </aside>
-
-      <div className="min-w-0">
-        <header className="sticky top-0 z-20 border-b border-line/80 bg-cream/80 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.16em] text-ink/45">
-                PropertyStock
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-muted">
+                JWB Command Centre
               </p>
-              <p className="font-display text-lg font-semibold text-ink">
-                Operations
+              <p className="font-hindi truncate text-sm font-semibold text-primary">
+                आपकी प्रॉपर्टी, हमारा प्रबंधन, आपका भरोसा।
               </p>
             </div>
-            <Link
-              href="/properties/new"
-              className="rounded-lg bg-forest px-3 py-2 text-sm font-medium text-cream transition hover:bg-ink lg:hidden"
+            <form
+              onSubmit={onSearch}
+              className="flex w-full items-center gap-2 rounded-md border border-line bg-sand/40 p-1 sm:w-auto sm:min-w-[320px]"
             >
-              Add property
-            </Link>
+              <input
+                className="field !border-0 !bg-transparent !py-2 !shadow-none focus:!transform-none focus:!shadow-none"
+                placeholder="Search property, phone, user…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <button type="submit" className="btn-primary !rounded-md !px-4 !py-2">
+                Search
+              </button>
+            </form>
+            <div className="hidden items-center gap-2 md:flex">
+              <Link
+                href="/leads"
+                className="inline-flex min-h-9 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-bold leading-none text-[#f7f8f2] shadow-[0_10px_22px_-14px_rgba(6,74,40,0.7)] transition hover:bg-secondary"
+              >
+                Create Lead
+              </Link>
+              <Link href="/contacts" className="btn-ghost !min-h-9 !rounded-md !py-2 !leading-none">
+                Contacts
+              </Link>
+            </div>
           </div>
         </header>
-        <main className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="animate-fade-up px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>
   );
 }
 
-function DashboardIcon({ className = "" }: { className?: string }) {
+export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
-    <svg className={`h-4 w-4 ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <rect x="3" y="3" width="7" height="9" rx="1.5" />
-      <rect x="14" y="3" width="7" height="5" rx="1.5" />
-      <rect x="14" y="12" width="7" height="9" rx="1.5" />
-      <rect x="3" y="16" width="7" height="5" rx="1.5" />
-    </svg>
-  );
-}
-
-function BuildingIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg className={`h-4 w-4 ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M4 20V8l8-4 8 4v12" />
-      <path d="M9 20v-6h6v6" />
-      <path d="M9 10h.01M15 10h.01M9 14h.01M15 14h.01" />
-    </svg>
-  );
-}
-
-function UsersIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg className={`h-4 w-4 ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <circle cx="9" cy="8" r="3" />
-      <path d="M3 19c0-3 2.5-5 6-5s6 2 6 5" />
-      <circle cx="17" cy="9" r="2.5" />
-      <path d="M21 19c0-2.2-1.5-3.8-3.8-4.4" />
-    </svg>
-  );
-}
-
-function RequestIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg className={`h-4 w-4 ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M8 6h13M8 12h13M8 18h13" />
-      <path d="M3 6h.01M3 12h.01M3 18h.01" />
-    </svg>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
+    <Suspense fallback={<div className="min-h-screen bg-bg" />}>
+      <AdminShellInner>{children}</AdminShellInner>
+    </Suspense>
   );
 }

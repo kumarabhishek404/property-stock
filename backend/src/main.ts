@@ -13,7 +13,7 @@ async function bootstrap() {
   // Needed behind Nginx / ALB on AWS EC2 so upload URLs use https
   app.set('trust proxy', 1);
 
-  const origins = (
+  const configuredOrigins = (
     config.get<string>('CORS_ORIGINS') ||
     'http://localhost:3000,http://localhost:3002'
   )
@@ -22,7 +22,28 @@ async function bootstrap() {
     .filter(Boolean);
 
   app.enableCors({
-    origin: origins,
+    origin: (origin, callback) => {
+      // Native apps / curl / same-origin have no Origin header
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (configuredOrigins.includes(origin) || configuredOrigins.includes('*')) {
+        callback(null, true);
+        return;
+      }
+      // Allow LAN device testing in non-production (e.g. http://192.168.x.x:3002)
+      if (
+        !isProd &&
+        /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/.test(
+          origin,
+        )
+      ) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`CORS blocked for origin: ${origin}`), false);
+    },
     credentials: true,
   });
 

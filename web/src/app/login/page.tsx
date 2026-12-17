@@ -39,18 +39,18 @@ function LoginForm() {
 
   return (
     <FadeIn className="surface-panel overflow-hidden">
-      <div className="border-b border-line bg-gradient-to-br from-forest to-mint px-6 py-7 text-cream sm:px-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cream/75">
-          Investor access
+      <div className="border-b border-line bg-gradient-to-br from-secondary to-primary px-6 py-7 text-white sm:px-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold">
+          JWB account
         </p>
-        <h1 className="mt-2 font-heading text-3xl font-semibold">Sign in</h1>
-        <p className="mt-2 text-sm text-cream/80">
-          Demo account is prefilled so you can test the full user journey.
+        <h1 className="mt-2 font-heading text-3xl font-semibold">Login</h1>
+        <p className="mt-2 text-sm text-white/80">
+          Sign in to manage listings, enquiries and your dashboard.
         </p>
       </div>
 
       <div className="px-6 py-7 sm:px-8">
-        <div className="mb-6 rounded-xl border border-mint/25 bg-mint/5 px-4 py-3 text-sm text-ink/75">
+        <div className="mb-6 rounded-md border border-mint/25 bg-mint/5 px-4 py-3 text-sm text-ink/75">
           <p className="font-medium text-forest">Demo investor</p>
           <p className="mt-1">
             {DEMO.email} · {DEMO.password}
@@ -86,7 +86,7 @@ function LoginForm() {
           </label>
 
           {error && (
-            <p className="rounded-xl border border-copper/40 bg-copper/10 px-3 py-2 text-sm">
+            <p className="rounded-md border border-copper/40 bg-copper/10 px-3 py-2 text-sm">
               {error}
             </p>
           )}

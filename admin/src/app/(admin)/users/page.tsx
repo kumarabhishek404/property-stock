@@ -72,7 +72,7 @@ export default function UsersPage() {
       </Reveal>
 
       <Reveal delay={0.08}>
-      <div className="overflow-x-auto rounded-2xl border border-line bg-white/70">
+      <div className="overflow-x-auto rounded-lg border border-line bg-white/70">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-line bg-sand/60 text-xs uppercase tracking-wide text-ink/50">
             <tr>
